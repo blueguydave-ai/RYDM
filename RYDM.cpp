@@ -6,7 +6,6 @@
 
 namespace
 {
-constexpr double kPi = 3.14159265358979323846;
 inline double Clamp(double x, double lo, double hi) { return std::max(lo, std::min(hi, x)); }
 inline double SmoothStep(double current, double target, double coeff)
 {
@@ -25,6 +24,10 @@ RYDM::RYDM(const InstanceInfo& info)
   GetParam(kLevel)->InitDouble("Level", 0.0, -18.0, 18.0, 0.01, "dB");
   GetParam(kMix)->InitDouble("Mix", 100.0, 0.0, 100.0, 0.1, "%");
 
+  // Start the smoothed controls at their declared defaults to avoid a startup ramp.
+  mSmooth[kGroove] = 50.0;
+  mSmooth[kMix] = 100.0;
+
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
     return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
@@ -39,10 +42,9 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachControl(new ITextControl(IRECT(38, 130, 860, 164), "Shape the feel. Find the sweet spot. Make it unforgettable.", IText(16, IColor(255, 190, 199, 211))));
     const float knob = 112.f;
     const float y = 215.f;
-    const float start = 105.f;
+    const float start = 52.f;
     const float step = 137.f;
-    const IColor accent(255, 245, 133, 46);
-    g->AttachControl(new IVKnobControl(IRECT(start + step*0, y, start + step*0 + knob, y + knob), kBounce, "BOUNCE"));
+      g->AttachControl(new IVKnobControl(IRECT(start + step*0, y, start + step*0 + knob, y + knob), kBounce, "BOUNCE"));
     g->AttachControl(new IVKnobControl(IRECT(start + step*1, y, start + step*1 + knob, y + knob), kSauce, "SAUCE"));
     g->AttachControl(new IVKnobControl(IRECT(start + step*2, y, start + step*2 + knob, y + knob), kChilli, "CHILLI"));
     g->AttachControl(new IVKnobControl(IRECT(start + step*3, y, start + step*3 + knob, y + knob), kGroove, "GROOVE"));
