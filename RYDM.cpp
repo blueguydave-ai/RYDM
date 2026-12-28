@@ -55,7 +55,7 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachControl(new ITextControl(IRECT(600, 30, 862, 58), "TRANSIENT  /  TAIL  /  PEAK CONTROL", IText(11, cyan, "Arial", EAlign::Far, EVAlign::Middle)));
 
     // Central display panel and readable signal-flow explanation.
-    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panel, frame, 10.f));
+    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panel, true));
     g->AttachControl(new ITextControl(IRECT(54, 124, 846, 151), "SHAPE THE HIT. CONTROL THE HANG. KEEP THE PEAKS IN CHECK.", IText(15, white, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ITextControl(IRECT(54, 154, 448, 179), "BOUNCE = TAIL   /   SAUCE = ATTACK   /   CHILLI = LIMITER", IText(10, amber, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ILambdaControl(IRECT(470, 151, 846, 181),
@@ -98,12 +98,12 @@ RYDM::RYDM(const InstanceInfo& info)
     for (int i = 0; i < 6; ++i)
     {
       const float x = start + step * i;
-      g->AttachControl(new IPanelControl(IRECT(x - 5.f, y - 12.f, x + knob + 5.f, y + 190.f), panel, frame, 8.f));
+      g->AttachControl(new IPanelControl(IRECT(x - 5.f, y - 12.f, x + knob + 5.f, y + 190.f), panel, true));
       g->AttachControl(new IVKnobControl(IRECT(x + 5.f, y, x + knob - 5.f, y + knob - 4.f), params[i], labels[i], knobStyle, true));
       g->AttachControl(new ITextControl(IRECT(x - 3.f, y + 120.f, x + knob + 3.f, y + 151.f), descriptions[i], IText(9, muted, "Arial", EAlign::Center, EVAlign::Middle)));
     }
 
-    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panel, frame, 8.f));
+    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panel, true));
     g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "MIX", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "DRY / WET", knobStyle, true));
     g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "JUICE shapes the body. LEVEL trims the output. MIX blends processed and dry audio.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
