@@ -3,15 +3,15 @@
 #include <array>
 #include <cmath>
 
-// Fixed 4x zero-order-hold oversampling followed by a 65-tap linear-phase
-// decimation low-pass. The symmetric FIR has 32 high-rate samples of delay,
-// exactly 8 host samples when output is taken at phase zero.
+// Fixed 4x zero-order-hold oversampling followed by an even-length linear-phase
+// decimation low-pass. Its 30.5-sample FIR delay plus the 1.5-sample hold
+// centroid gives exactly 32 high-rate samples (8 host samples) at phase zero.
 class RYDMChilliOversampler
 {
 public:
   static constexpr int kLatencySamples = 8;
   static constexpr int kFactor = 4;
-  static constexpr int kTaps = 65;
+  static constexpr int kTaps = 62;
 
   RYDMChilliOversampler()
   {
