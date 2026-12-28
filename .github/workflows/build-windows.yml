@@ -21,6 +21,7 @@ jobs:
           repository: iPlug2/iPlug2
           path: external/iPlug2
           fetch-depth: 1
+          submodules: recursive
 
       - name: Install VST3 SDK
         shell: bash
