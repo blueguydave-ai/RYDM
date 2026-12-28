@@ -1,5 +1,6 @@
 #pragma once
 #include "IPlug_include_in_plug_hdr.h"
+#include "RYDMDSP.h"
 
 enum EParams
 {
@@ -33,9 +34,9 @@ private:
   bool mWasTransient = false;
   double mTailEnv[2] {0.0, 0.0};
   double mTailGain[2] {1.0, 1.0};
-  double mLimiterPrev[2] {0.0, 0.0};
 
   // Parameter smoothing state, in EParams order.
   double mSmooth[kNumParams] {50.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
-  double mLimiterGain = 1.0;
+  RYDMChilliOversampler mOversampler;
+  RYDMLookaheadLimiter mLimiter;
 };
