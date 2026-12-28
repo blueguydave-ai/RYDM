@@ -1,0 +1,64 @@
+name: Build RYDM VST3 and Windows Installer
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout RYDM
+        uses: actions/checkout@v4
+
+      - name: Checkout iPlug2 framework
+        uses: actions/checkout@v4
+        with:
+          repository: iPlug2/iPlug2
+          path: external/iPlug2
+          fetch-depth: 1
+
+      - name: Install VST3 SDK
+        shell: bash
+        run: |
+          cd external/iPlug2/Dependencies/IPlug
+          bash download-vst3-sdk.sh
+
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DIPLUG2_DIR="${{ github.workspace }}/external/iPlug2" -DIPLUG_DEPLOY_PLUGINS=OFF
+
+      - name: Compile VST3 only
+        run: cmake --build build --config Release --target RYDM-vst3 --parallel
+
+      - name: Verify VST3 bundle
+        shell: pwsh
+        run: |
+          $plugin = Join-Path $PWD 'build/out/RYDM.vst3'
+          if (!(Test-Path $plugin)) {
+            $plugin = Get-ChildItem -Path build -Directory -Filter 'RYDM.vst3' -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (!$plugin) { throw 'RYDM.vst3 bundle was not produced.' }
+          if (!(Get-ChildItem $plugin -Recurse -Filter '*.vst3' -File)) { throw 'VST3 binary missing.' }
+          "RYDM_PLUGIN_PATH=$plugin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Verified plugin: $plugin"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Package single EXE installer
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer/RYDM.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup packaging failed.' }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: RYDM-Windows-Installer
+          path: installer/output/RYDM-Installer-Windows.exe
+          if-no-files-found: error
+          retention-days: 30
