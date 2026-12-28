@@ -30,10 +30,10 @@ jobs:
           bash download-vst3-sdk.sh
 
       - name: Configure VST3 build
-        run: >
-          cmake -S . -B build -A x64
-          -DIPLUG2_DIR="${{ github.workspace }}/external/iPlug2"
-          -DIPLUG_DEPLOY_PLUGINS=OFF
+        shell: pwsh
+        run: |
+          $iplugPath = ((Resolve-Path 'external/iPlug2').Path -replace '\\', '/')
+          cmake -S . -B build -A x64 "-DIPLUG2_DIR=$iplugPath" -DIPLUG_DEPLOY_PLUGINS=OFF
 
       - name: Compile RYDM VST3
         run: cmake --build build --config Release --target RYDM-vst3 --parallel
