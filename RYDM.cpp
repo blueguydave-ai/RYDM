@@ -11,20 +11,26 @@ inline double SmoothStep(double current, double target, double coeff)
 {
   return current + coeff * (target - current);
 }
+inline double DbToGain(double db) { return std::pow(10.0, db / 20.0); }
 }
 
 RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
 {
-  GetParam(kBounce)->InitDouble("Bounce", 0.0, -100.0, 100.0, 0.1, "%");
-  GetParam(kSauce)->InitDouble("Sauce", 0.0, -100.0, 100.0, 0.1, "%");
+  // BOUNCE controls the adaptive tail window, not transient level.
+  GetParam(kBounce)->InitDouble("Bounce", 350.0, 50.0, 1500.0, 1.0, "ms");
+  // SAUCE is a bipolar transient/attack shaper.
+  GetParam(kSauce)->InitDouble("Sauce", 0.0, -12.0, 12.0, 0.1, "dB");
+  // CHILLI drives the peak limiter into a fixed -1 dBFS ceiling.
   GetParam(kChilli)->InitDouble("Chilli", 0.0, 0.0, 100.0, 0.1, "%");
+  // GROOVE changes how readily the detector recognizes softer attacks.
   GetParam(kGroove)->InitDouble("Groove", 50.0, 0.0, 100.0, 0.1, "%");
-  GetParam(kJuice)->InitDouble("Juice", 0.0, 0.0, 100.0, 0.1, "%");
+  // JUICE adds or reduces the body/sustain component.
+  GetParam(kJuice)->InitDouble("Juice", 0.0, -12.0, 12.0, 0.1, "dB");
   GetParam(kLevel)->InitDouble("Level", 0.0, -18.0, 18.0, 0.01, "dB");
   GetParam(kMix)->InitDouble("Mix", 100.0, 0.0, 100.0, 0.1, "%");
 
-  // Start the smoothed controls at their declared defaults to avoid a startup ramp.
+  mSmooth[kBounce] = 350.0;
   mSmooth[kGroove] = 50.0;
   mSmooth[kMix] = 100.0;
 
@@ -34,24 +40,60 @@ RYDM::RYDM(const InstanceInfo& info)
   };
   mLayoutFunc = [&](IGraphics* g) {
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
-    g->AttachPanelBackground(IColor(255, 10, 12, 18));
-    const IRECT b = g->GetBounds();
-    g->AttachControl(new ITextControl(IRECT(34, 22, 520, 78), "RYDM", IText(42, IColor(255, 242, 245, 250), "Arial")));
-    g->AttachControl(new ITextControl(IRECT(38, 75, 520, 103), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, IColor(255, 245, 133, 46), "Arial")));
-    g->AttachControl(new ITextControl(IRECT(690, 35, 860, 65), "SONIC CHARACTER", IText(11, IColor(255, 125, 143, 164), "Arial")));
-    g->AttachControl(new ITextControl(IRECT(38, 130, 860, 164), "Shape the feel. Find the sweet spot. Make it unforgettable.", IText(16, IColor(255, 190, 199, 211))));
-    const float knob = 112.f;
-    const float y = 215.f;
-    const float start = 52.f;
+    g->AttachPanelBackground(IColor(255, 11, 14, 20));
+    g->LoadFont("RYDM-UI", "Arial");
+
+    const IColor white(255, 239, 243, 248);
+    const IColor muted(255, 145, 159, 178);
+    const IColor amber(255, 245, 151, 64);
+    const IColor cyan(255, 92, 207, 218);
+    const IColor panel(255, 20, 26, 36);
+    const IColor frame(255, 48, 60, 75);
+
+    // Strong, explicit text styling: labels are not left to default knob styles.
+    g->AttachControl(new ITextControl(IRECT(34, 18, 330, 72), "RYDM", IText(42, white, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(38, 70, 480, 98), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, amber, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(600, 30, 862, 58), "TRANSIENT  /  TAIL  /  PEAK CONTROL", IText(11, cyan, "Arial", EAlign::Far, EVAlign::Middle)));
+
+    // Central display panel and readable signal-flow explanation.
+    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panel, frame, 10.f));
+    g->AttachControl(new ITextControl(IRECT(54, 124, 846, 151), "SHAPE THE HIT. CONTROL THE HANG. KEEP THE PEAKS IN CHECK.", IText(15, white, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(54, 154, 846, 179), "BOUNCE = TAIL TIME     SAUCE = ATTACK     CHILLI = LIMITER DRIVE", IText(11, amber, "Arial", EAlign::Near, EVAlign::Middle)));
+
+    const IVStyle knobStyle {
+      true, true,
+      { panel, white, amber, frame, cyan, IColor(100, 0, 0, 0), IColor(255, 30, 39, 51), IColor(255, 35, 50, 65), IColor(255, 65, 91, 110) },
+      IText(13.f, white, "Arial", EAlign::Center, EVAlign::Middle)
+    };
+
+    const float knob = 104.f;
+    const float y = 226.f;
+    const float start = 42.f;
     const float step = 137.f;
-      g->AttachControl(new IVKnobControl(IRECT(start + step*0, y, start + step*0 + knob, y + knob), kBounce, "BOUNCE"));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*1, y, start + step*1 + knob, y + knob), kSauce, "SAUCE"));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*2, y, start + step*2 + knob, y + knob), kChilli, "CHILLI"));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*3, y, start + step*3 + knob, y + knob), kGroove, "GROOVE"));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*4, y, start + step*4 + knob, y + knob), kJuice, "JUICE"));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*5, y, start + step*5 + knob, y + knob), kLevel, "LEVEL"));
-    g->AttachControl(new IVKnobControl(IRECT(375, 405, 475, 505), kMix, "MIX"));
-    g->AttachControl(new ITextControl(IRECT(38, 510, 860, 540), "BOUNCE / BODY / EDGE / FEEL / DENSITY", IText(10, IColor(255, 95, 111, 132), "Arial")));
+    const char* labels[6] = { "BOUNCE", "SAUCE", "CHILLI", "GROOVE", "JUICE", "LEVEL" };
+    const char* descriptions[6] = {
+      "TAIL LENGTH  /  50–1500 ms",
+      "ATTACK SOFT ↔ HARD  /  ±12 dB",
+      "LIMITER DRIVE  /  -1 dBFS CEILING",
+      "TRANSIENT DETECTION SENSITIVITY",
+      "BODY & SUSTAIN  /  ±12 dB",
+      "OUTPUT TRIM  /  ±18 dB"
+    };
+    const int params[6] = { kBounce, kSauce, kChilli, kGroove, kJuice, kLevel };
+
+    for (int i = 0; i < 6; ++i)
+    {
+      const float x = start + step * i;
+      g->AttachControl(new IPanelControl(IRECT(x - 5.f, y - 12.f, x + knob + 5.f, y + 190.f), panel, frame, 8.f));
+      g->AttachControl(new IVKnobControl(IRECT(x + 5.f, y, x + knob - 5.f, y + knob - 4.f), params[i], labels[i], knobStyle, true));
+      g->AttachControl(new ITextControl(IRECT(x - 3.f, y + 120.f, x + knob + 3.f, y + 151.f), descriptions[i], IText(9, muted, "Arial", EAlign::Center, EVAlign::Middle)));
+    }
+
+    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panel, frame, 8.f));
+    g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "MIX", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "DRY / WET", knobStyle, true));
+    g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "JUICE shapes the body. LEVEL trims the output. MIX blends processed and dry audio.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(305, 482, 842, 512), "Limiter is sample-peak, stereo-linked, with a fixed -1 dBFS output ceiling.", IText(10, muted, "Arial", EAlign::Near, EVAlign::Middle)));
   };
 #endif
 }
@@ -61,7 +103,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
 {
   const int nChans = NOutChansConnected();
   const double sr = GetSampleRate();
-  if (sr <= 0.0) return;
+  if (sr <= 0.0 || nChans <= 0) return;
 
   const double targets[kNumParams] = {
     GetParam(kBounce)->Value(), GetParam(kSauce)->Value(),
@@ -73,47 +115,76 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   for (int p = 0; p < kNumParams; ++p)
     mSmooth[p] = SmoothStep(mSmooth[p], targets[p], smoothCoeff);
 
-  const double bounce = mSmooth[kBounce] / 100.0;
-  const double sauce = mSmooth[kSauce] / 100.0;
-  const double drive = 1.0 + 5.0 * (mSmooth[kChilli] / 100.0);
+  const double tailMs = mSmooth[kBounce];
+  const double sauceGain = DbToGain(mSmooth[kSauce]);
+  const double chilli = mSmooth[kChilli] / 100.0;
+  const double preLimiterGain = DbToGain(chilli * 18.0);
   const double groove = mSmooth[kGroove] / 100.0;
-  const double density = mSmooth[kJuice] / 100.0;
-  const double outGain = std::pow(10.0, mSmooth[kLevel] / 20.0);
+  const double juiceGain = DbToGain(mSmooth[kJuice]);
+  const double outGain = DbToGain(mSmooth[kLevel]);
   const double mix = mSmooth[kMix] / 100.0;
-  const double attackMs = 0.4 + groove * 18.0;
-  const double releaseMs = 35.0 + groove * 260.0;
-  const double attackCoeff = 1.0 - std::exp(-1.0 / (attackMs * 0.001 * sr));
-  const double releaseCoeff = 1.0 - std::exp(-1.0 / (releaseMs * 0.001 * sr));
-  const double bodyAttack = 1.0 - std::exp(-1.0 / (0.035 * sr));
-  const double bodyRelease = 1.0 - std::exp(-1.0 / (0.180 * sr));
+
+  // Fast envelope identifies the front edge; the slower envelope follows the tail.
+  const double fastAttack = 1.0 - std::exp(-1.0 / (0.0006 * sr));
+  const double fastRelease = 1.0 - std::exp(-1.0 / (0.018 * sr));
+  const double tailAttack = 1.0 - std::exp(-1.0 / (0.006 * sr));
+  const double tailRelease = 1.0 - std::exp(-1.0 / ((tailMs * 0.001) * sr));
+  const double limiterRelease = 1.0 - std::exp(-1.0 / (0.080 * sr));
+  const double ceiling = DbToGain(-1.0);
+
+  double shaped[2] = { 0.0, 0.0 };
+  double dry[2] = { 0.0, 0.0 };
 
   for (int s = 0; s < nFrames; ++s)
   {
+    double linkedPeak = 0.0;
+
+    // First pass: shape each channel and find one shared stereo peak.
     for (int c = 0; c < nChans; ++c)
     {
-      const double dry = inputs[c][s];
-      const double x = dry;
-      const double absX = std::abs(x);
-      const double prevFast = mAttackEnv[c];
-      const double fastCoeff = absX > prevFast ? attackCoeff : releaseCoeff;
-      mAttackEnv[c] = prevFast + fastCoeff * (absX - prevFast);
-      const double bodyCoeff = absX > mSustainEnv[c] ? bodyAttack : bodyRelease;
-      mSustainEnv[c] += bodyCoeff * (absX - mSustainEnv[c]);
+      dry[c] = static_cast<double>(inputs[c][s]);
+      const double x = dry[c];
+      const double ax = std::abs(x);
 
-      const double transient = std::max(0.0, mAttackEnv[c] - mSustainEnv[c] * (0.55 + 0.35 * groove));
-      const double transientGain = Clamp(1.0 + bounce * 2.2, 0.05, 3.2);
-      const double bodyGain = Clamp(1.0 + sauce * 1.5, 0.05, 2.5);
-      double shaped = x + std::copysign(transient * (transientGain - 1.0), x);
-      shaped += x * (bodyGain - 1.0) * Clamp(mSustainEnv[c] * 3.0, 0.0, 1.0);
+      const double fastCoeff = ax > mAttackEnv[c] ? fastAttack : fastRelease;
+      mAttackEnv[c] += fastCoeff * (ax - mAttackEnv[c]);
 
-      const double driven = std::tanh(shaped * drive) / std::tanh(drive);
-      shaped += (driven - shaped) * (mSmooth[kChilli] / 100.0) * 0.8;
-      const double compressed = shaped / (1.0 + density * std::abs(shaped) * 1.8);
-      shaped += (compressed - shaped) * density * 0.75;
+      const double tailCoeff = ax > mSustainEnv[c] ? tailAttack : tailRelease;
+      mSustainEnv[c] += tailCoeff * (ax - mSustainEnv[c]);
 
-      const double wet = shaped * outGain;
-      const double result = dry * (1.0 - mix) + wet * mix;
-      outputs[c][s] = static_cast<sample>(Clamp(result, -1.2, 1.2));
+      // Groove raises sensitivity toward quieter/faster attacks.
+      const double detectorFloor = mSustainEnv[c] * (0.88 - 0.58 * groove);
+      const double transient = std::max(0.0, mAttackEnv[c] - detectorFloor);
+      const double transientRatio = transient / std::max(mAttackEnv[c], 1.0e-8);
+      const double attackDelta = transientRatio * (sauceGain - 1.0);
+      double y = x + x * attackDelta;
+
+      // Bounce changes the tail-following time; Juice changes the tail/body level.
+      const double tailWeight = Clamp(mSustainEnv[c] / std::max(mAttackEnv[c], 1.0e-8), 0.0, 1.0);
+      const double bounceAmount = Clamp((tailMs - 50.0) / 1450.0, 0.0, 1.0);
+      const double tailLift = 1.0 + tailWeight * bounceAmount * 0.35;
+      const double bodyWeight = Clamp(1.0 - transientRatio, 0.0, 1.0);
+      const double bodyDelta = bodyWeight * (juiceGain - 1.0);
+      y = y * tailLift + x * bodyDelta;
+
+      shaped[c] = y * outGain * preLimiterGain;
+      linkedPeak = std::max(linkedPeak, std::abs(shaped[c]));
+    }
+
+    // CHILLI is a real linked peak limiter: it drives the signal harder into
+    // a fixed -1 dBFS ceiling. Attack is immediate; release is smoothed.
+    const double targetLimiterGain = linkedPeak > ceiling ? ceiling / linkedPeak : 1.0;
+    if (targetLimiterGain < mLimiterGain)
+      mLimiterGain = targetLimiterGain;
+    else
+      mLimiterGain += limiterRelease * (targetLimiterGain - mLimiterGain);
+
+    for (int c = 0; c < nChans; ++c)
+    {
+      const double wet = shaped[c] * mLimiterGain;
+      const double result = dry[c] * (1.0 - mix) + wet * mix;
+      // Final safety clamp also catches over-range dry input when Mix is at zero.
+      outputs[c][s] = static_cast<sample>(Clamp(result, -1.0, 1.0));
     }
   }
 }
