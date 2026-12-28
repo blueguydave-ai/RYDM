@@ -90,7 +90,7 @@ RYDM::RYDM(const InstanceInfo& info)
 
     const IVStyle knobStyle {
       true, true,
-      { panel, white, amber, frame, cyan, IColor(100, 0, 0, 0), IColor(255, 30, 39, 51), IColor(255, 35, 50, 65), IColor(255, 65, 91, 110) },
+      { panel, white, amber, panelEdge, cyan, IColor(100, 0, 0, 0), IColor(255, 30, 39, 51), IColor(255, 35, 50, 65), IColor(255, 65, 91, 110) },
       IText(13.f, white, "Arial", EAlign::Center, EVAlign::Middle)
     };
 
