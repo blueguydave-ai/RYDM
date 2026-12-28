@@ -24,8 +24,14 @@ public:
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
 private:
-  double mAttackEnv[2] {0.0, 0.0};
-  double mSustainEnv[2] {0.0, 0.0};
-  double mSmooth[7] {350.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
+  // Per-channel envelope state used to separate attack, body and decay.
+  double mFastEnv[2] {0.0, 0.0};
+  double mSlowEnv[2] {0.0, 0.0};
+  double mPeakSinceTransient[2] {0.0, 0.0};
+  double mTailAgeSamples[2] {0.0, 0.0};
+  bool mTailActive[2] {false, false};
+
+  // Parameter smoothing state, in EParams order.
+  double mSmooth[kNumParams] {50.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
   double mLimiterGain = 1.0;
 };
