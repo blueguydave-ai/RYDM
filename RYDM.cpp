@@ -41,7 +41,6 @@ RYDM::RYDM(const InstanceInfo& info)
   mLayoutFunc = [&](IGraphics* g) {
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
     g->AttachPanelBackground(IColor(255, 11, 14, 20));
-    g->LoadFont("RYDM-UI", "Arial");
 
     const IColor white(255, 239, 243, 248);
     const IColor muted(255, 145, 159, 178);
