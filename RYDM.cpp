@@ -259,6 +259,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       // Four-times linear-interpolation oversampling around the nonlinear
       // transfer, followed by a four-point average decimator. Zero is an exact
       // bypass: no nonlinear operation or oversampling coloration is applied.
+      const double preSaturation = y;
       if (chilli > 1.0e-5)
       {
         const double drive = 1.0 + 14.0 * chilli;
@@ -272,7 +273,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
         }
         y = sum * 0.25;
       }
-      mChilliPrev[c] = y;
+      mChilliPrev[c] = preSaturation;
       wet[c] = y;
     }
 
