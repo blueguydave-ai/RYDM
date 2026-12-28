@@ -32,7 +32,7 @@ jobs:
       - name: Configure VST3 build
         shell: pwsh
         run: |
-          $iplugPath = ((Resolve-Path 'external/iPlug2').Path -replace '\\\\', '/')
+          $iplugPath = (Resolve-Path 'external/iPlug2').Path.Replace('\', '/')
           cmake -S . -B build -A x64 "-DIPLUG2_DIR=$iplugPath" -DIPLUG_DEPLOY_PLUGINS=OFF
 
       - name: Compile RYDM VST3
@@ -51,8 +51,6 @@ jobs:
           $pluginPath = [System.IO.Path]::GetFullPath($plugin.FullName)
           $stagePath = [System.IO.Path]::GetFullPath($stage)
 
-          # iPlug2 already emits the bundle at build/out/RYDM.vst3.
-          # Avoid deleting the source when source and staging paths are identical.
           if ($pluginPath -ne $stagePath) {
             if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
             New-Item -ItemType Directory -Force -Path (Split-Path $stage) | Out-Null
