@@ -127,8 +127,8 @@ RYDM::RYDM(const InstanceInfo& info)
 
     g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panelEdge, true));
     g->AttachControl(new IPanelControl(IRECT(38, 444, 862, 526), well, true));
-    g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "MIX", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "DRY / WET", knobStyle, true));
+    g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "DRY / WET", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "MIX", knobStyle, true));
     g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "SAUCE shapes attacks. JUICE shapes body. BOUNCE shapes the decay.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ITextControl(IRECT(305, 482, 842, 512), "CHILLI adds saturation. A separate linked limiter protects the output.", IText(10, muted, "Arial", EAlign::Near, EVAlign::Middle)));
   };
