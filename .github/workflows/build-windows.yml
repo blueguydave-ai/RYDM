@@ -43,7 +43,7 @@ jobs:
       - name: Configure VST3 build
         shell: pwsh
         run: |
-          $iplugPath = (Resolve-Path 'external/iPlug2').Path.Replace('\', '/')
+          $iplugPath = (Resolve-Path 'external/iPlug2').Path.Replace('\\', '/')
           cmake -S . -B build -A x64 "-DIPLUG2_DIR=$iplugPath" -DIPLUG_DEPLOY_PLUGINS=OFF
 
       - name: Compile RYDM VST3
@@ -56,7 +56,7 @@ jobs:
           if ($matches.Count -eq 0) { throw 'Build completed but no RYDM.vst3 bundle was found.' }
 
           $plugin = $matches | Where-Object { Test-Path (Join-Path $_.FullName 'Contents/x86_64-win/RYDM.vst3') } | Select-Object -First 1
-          if (!$plugin) { throw 'RYDM VST3 bundle is missing Contents/x86_64-win/RYDM.vst3.' }
+          if (!$plugin) { throw 'Build completed but no RYDM.vst3 bundle with the expected Windows binary was found.' }
 
           $stage = Join-Path $PWD 'build/out/RYDM.vst3'
           $pluginPath = [System.IO.Path]::GetFullPath($plugin.FullName)
@@ -70,6 +70,7 @@ jobs:
 
           $binary = Join-Path $stage 'Contents/x86_64-win/RYDM.vst3'
           if (!(Test-Path $binary)) { throw 'Staged VST3 binary is missing.' }
+          Get-FileHash $binary -Algorithm SHA256 | Format-List
           Write-Host "Verified VST3 binary: $binary"
 
       - name: Install Inno Setup
@@ -95,5 +96,13 @@ jobs:
         with:
           name: RYDM-Windows-Installer
           path: installer/output/RYDM-Installer-Windows.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload compiled VST3 bundle for binary verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: RYDM-VST3-Bundle
+          path: build/out/RYDM.vst3/
           if-no-files-found: error
           retention-days: 30
