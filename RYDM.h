@@ -26,7 +26,6 @@ public:
 private:
   double mAttackEnv[2] {0.0, 0.0};
   double mSustainEnv[2] {0.0, 0.0};
-  double mDcX[2] {0.0, 0.0};
-  double mDcY[2] {0.0, 0.0};
-  double mSmooth[7] {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  double mSmooth[7] {350.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
+  double mLimiterGain = 1.0;
 };
