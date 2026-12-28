@@ -258,24 +258,14 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
                       bodyWeight * juiceGain +
                       decayWeight * mTailGain[0]);
 
-      // Four-times linear-interpolation oversampling around the nonlinear
-      // transfer, followed by a four-point average decimator. Zero is an exact
-      // bypass: no nonlinear operation or oversampling coloration is applied.
-      const double preSaturation = y;
+      // Memoryless, zero-latency normalized soft saturation. Keeping the
+      // nonlinear path latency-free preserves dry/wet phase alignment.
+      // CHILLI at zero is an exact bypass; increasing it adds harmonics.
       if (chilli > 1.0e-5)
       {
         const double drive = 1.0 + 14.0 * chilli;
-        const double norm = std::tanh(drive);
-        double sum = 0.0;
-        for (int k = 1; k <= 4; ++k)
-        {
-          const double t = static_cast<double>(k) * 0.25;
-          const double interpolated = mChilliPrev[c] + (y - mChilliPrev[c]) * t;
-          sum += std::tanh(drive * interpolated) / norm;
-        }
-        y = sum * 0.25;
+        y = std::tanh(drive * y) / std::tanh(drive);
       }
-      mChilliPrev[c] = preSaturation;
       wet[c] = y;
     }
 
