@@ -4,10 +4,35 @@
 #include "IControls.h"
 #include <cmath>
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 
 namespace
 {
 inline double Clamp(double x, double lo, double hi) { return std::max(lo, std::min(hi, x)); }
+
+// Writes lightweight diagnostics outside the audio callback. Logging failures
+// are deliberately swallowed so diagnostics can never prevent plugin loading.
+void RYDMLog(const char* message) noexcept
+{
+  try
+  {
+    static std::mutex logMutex;
+    std::lock_guard<std::mutex> lock(logMutex);
+    const char* localAppData = std::getenv("LOCALAPPDATA");
+    if (!localAppData || !*localAppData) return;
+
+    const std::filesystem::path directory =
+      std::filesystem::path(localAppData) / "RYDM" / "Logs";
+    std::filesystem::create_directories(directory);
+    std::ofstream log(directory / "rydm.log", std::ios::out | std::ios::app);
+    if (log)
+      log << "[RYDM " << PLUG_VERSION_STR << "] " << message << std::endl;
+  }
+  catch (...) {}
+}
 inline double DbToGain(double db) { return std::pow(10.0, db / 20.0); }
 inline double SmoothStep(double current, double target, double coeff)
 {
@@ -18,6 +43,7 @@ inline double SmoothStep(double current, double target, double coeff)
 RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
 {
+  RYDMLog("PLUGIN_CONSTRUCTOR: entered");
   // BOUNCE is bipolar around 50: shorten/reduce tails below centre,
   // lengthen/enhance the audible decay above centre.
   GetParam(kBounce)->InitDouble("Bounce", 50.0, 0.0, 100.0, 0.1, "%");
@@ -39,12 +65,15 @@ RYDM::RYDM(const InstanceInfo& info)
   mSmooth[kJuice] = 0.0;
   mSmooth[kLevel] = 0.0;
   mSmooth[kMix] = 100.0;
+  RYDMLog("PLUGIN_CONSTRUCTOR: parameters initialized");
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
+    RYDMLog("EDITOR_CREATE: MakeGraphics callback entered");
     return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
   };
   mLayoutFunc = [&](IGraphics* g) {
+    RYDMLog("EDITOR_LAYOUT: layout callback entered");
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
     g->AttachPanelBackground(IColor(255, 7, 9, 14));
 
@@ -132,6 +161,7 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "MIX", knobStyle, true));
     g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "SAUCE shapes attacks. JUICE shapes body. BOUNCE shapes the decay.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ITextControl(IRECT(305, 482, 842, 512), "CHILLI adds saturation. A separate linked limiter protects the output.", IText(10, muted, "Arial", EAlign::Near, EVAlign::Middle)));
+    RYDMLog("EDITOR_LAYOUT: all seven parameter controls and interface elements attached");
   };
 #endif
 }
