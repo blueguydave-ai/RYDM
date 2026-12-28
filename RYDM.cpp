@@ -1,4 +1,5 @@
 #include "RYDM.h"
+#include "RYDMDSP.h"
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
 #include <cmath>
@@ -269,32 +270,24 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       wet[c] = y;
     }
 
-    // Linear dry/wet crossfade, then final LEVEL trim.
-    double linkedPeak = 0.0;
+    // Oversample CHILLI 4x, low-pass decimate, and delay the dry path by
+    // the same 8 samples. MIX therefore remains phase-aligned at every setting.
+    double delayedDry[2] = {0.0, 0.0};
+    double delayedWet[2] = {0.0, 0.0};
+    mOversampler.ProcessFrame(dry, wet, nChans, 1.0 + 14.0 * chilli,
+                              chilli > 1.0e-5, delayedDry, delayedWet);
+
+    // MIX and LEVEL are applied after the aligned paths. The linked limiter
+    // then adds 8 samples of lookahead and protects both channels together.
+    double limiterInput[2] = {0.0, 0.0};
+    double limitedOutput[2] = {0.0, 0.0};
     for (int c = 0; c < nChans; ++c)
-    {
-      const double blended = dry[c] * (1.0 - mix) + wet[c] * mix;
-      wet[c] = blended * outputGain;
+      limiterInput[c] = (delayedDry[c] * (1.0 - mix) +
+                         delayedWet[c] * mix) * outputGain;
 
-      // 4x linear inter-sample peak estimate. This is not a lookahead limiter,
-      // but catches peaks between samples better than a sample-only detector.
-      for (int k = 1; k <= 4; ++k)
-      {
-        const double t = static_cast<double>(k) * 0.25;
-        const double estimate = mLimiterPrev[c] + (wet[c] - mLimiterPrev[c]) * t;
-        linkedPeak = std::max(linkedPeak, std::abs(estimate));
-      }
-      mLimiterPrev[c] = wet[c];
-    }
-
-    const double targetLimiterGain = linkedPeak > ceiling ? ceiling / linkedPeak : 1.0;
-    if (targetLimiterGain < mLimiterGain)
-      mLimiterGain = targetLimiterGain;
-    else
-      mLimiterGain += limiterRelease * (targetLimiterGain - mLimiterGain);
-
+    mLimiter.ProcessFrame(limiterInput, nChans, ceiling, limiterRelease, limitedOutput);
     for (int c = 0; c < nChans; ++c)
-      outputs[c][s] = static_cast<sample>(wet[c] * mLimiterGain);
+      outputs[c][s] = static_cast<sample>(limitedOutput[c]);
   }
 }
 #endif
