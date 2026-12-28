@@ -36,9 +36,9 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
     g->AttachPanelBackground(IColor(255, 10, 12, 18));
     const IRECT b = g->GetBounds();
-    g->AttachControl(new ITextControl(IRECT(34, 22, 520, 78), "RYDM", IText(42, IColor(255, 242, 245, 250), "Arial", ETextStyle::Bold)));
-    g->AttachControl(new ITextControl(IRECT(38, 75, 520, 103), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, IColor(255, 245, 133, 46), "Arial", ETextStyle::Bold)));
-    g->AttachControl(new ITextControl(IRECT(690, 35, 860, 65), "SONIC CHARACTER", IText(11, IColor(255, 125, 143, 164), "Arial", ETextStyle::Bold)));
+    g->AttachControl(new ITextControl(IRECT(34, 22, 520, 78), "RYDM", IText(42, IColor(255, 242, 245, 250), "Arial")));
+    g->AttachControl(new ITextControl(IRECT(38, 75, 520, 103), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, IColor(255, 245, 133, 46), "Arial")));
+    g->AttachControl(new ITextControl(IRECT(690, 35, 860, 65), "SONIC CHARACTER", IText(11, IColor(255, 125, 143, 164), "Arial")));
     g->AttachControl(new ITextControl(IRECT(38, 130, 860, 164), "Shape the feel. Find the sweet spot. Make it unforgettable.", IText(16, IColor(255, 190, 199, 211))));
     const float knob = 112.f;
     const float y = 215.f;
@@ -51,7 +51,7 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachControl(new IVKnobControl(IRECT(start + step*4, y, start + step*4 + knob, y + knob), kJuice, "JUICE"));
     g->AttachControl(new IVKnobControl(IRECT(start + step*5, y, start + step*5 + knob, y + knob), kLevel, "LEVEL"));
     g->AttachControl(new IVKnobControl(IRECT(375, 405, 475, 505), kMix, "MIX"));
-    g->AttachControl(new ITextControl(IRECT(38, 510, 860, 540), "BOUNCE / BODY / EDGE / FEEL / DENSITY", IText(10, IColor(255, 95, 111, 132), "Arial", ETextStyle::Bold)));
+    g->AttachControl(new ITextControl(IRECT(38, 510, 860, 540), "BOUNCE / BODY / EDGE / FEEL / DENSITY", IText(10, IColor(255, 95, 111, 132), "Arial")));
   };
 #endif
 }
