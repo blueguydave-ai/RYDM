@@ -154,6 +154,8 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const double fastRelease = 1.0 - std::exp(-1.0 / (0.025 * sr));
   const double slowAttack = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double slowRelease = 1.0 - std::exp(-1.0 / (0.120 * sr));
+  const double tailAttack = 1.0 - std::exp(-1.0 / (0.001 * sr));
+  const double tailGainCoeff = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double limiterRelease = 1.0 - std::exp(-1.0 / (0.080 * sr));
   const double ceiling = DbToGain(-1.0);
 
@@ -165,7 +167,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     for (int p = 0; p < kNumParams; ++p)
       mSmooth[p] = SmoothStep(mSmooth[p], targets[p], paramCoeff);
 
-    const double bouncePosition = (mSmooth[kBounce] - 50.0) / 50.0;
+    const double bounce = Clamp(mSmooth[kBounce] / 100.0, 0.0, 1.0);
     const double sauceGain = DbToGain(mSmooth[kSauce]);
     const double chilli = mSmooth[kChilli] / 100.0;
     const double groove = mSmooth[kGroove] / 100.0;
@@ -173,9 +175,8 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     const double outputGain = DbToGain(mSmooth[kLevel]);
     const double mix = mSmooth[kMix] / 100.0;
 
-    // Use one stereo-linked detector (maximum channel magnitude) so a transient
-    // on either side drives identical envelope weights on L/R. This avoids
-    // image movement when the two channels contain different transient levels.
+    // Shared peak detector keeps the stereo image stable when only one side
+    // contains a strong transient.
     double linkedMagnitude = 0.0;
     for (int c = 0; c < nChans; ++c)
     {
@@ -188,88 +189,111 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     mFastEnv[0] += fastCoeff * (linkedMagnitude - mFastEnv[0]);
     mSlowEnv[0] += slowCoeff * (linkedMagnitude - mSlowEnv[0]);
 
+    // GROOVE changes only the detector threshold. The differential envelope
+    // rejects steady-state material and detects a fast rise above its reference.
     const double relativeRise = (mFastEnv[0] - mSlowEnv[0]) /
       std::max(mSlowEnv[0], 1.0e-7);
     const double riseThreshold = 0.04 + (1.0 - groove) * 0.80;
     const double transientMask = Clamp((relativeRise - riseThreshold) / 0.90, 0.0, 1.0);
+    const bool transientNow = transientMask > 0.20 && mFastEnv[0] > 1.0e-5;
 
-    if (transientMask > 0.20 && mFastEnv[0] > 1.0e-5)
+    // Trigger tail tracking once per detected onset, not on every sample of
+    // the attack plateau.
+    if (transientNow && !mWasTransient)
     {
       mPeakSinceTransient[0] = std::max(mFastEnv[0], mSlowEnv[0]);
-      mTailAgeSamples[0] = 0.0;
       mTailActive[0] = false;
+      mTailAgeSamples[0] = 0.0;
     }
-    else if (mPeakSinceTransient[0] > 1.0e-5)
+    mWasTransient = transientNow;
+
+    if (mPeakSinceTransient[0] > 1.0e-5)
     {
       mPeakSinceTransient[0] = std::max(mPeakSinceTransient[0], mSlowEnv[0]);
       if (!mTailActive[0] && mSlowEnv[0] < mPeakSinceTransient[0] * 0.78)
         mTailActive[0] = true;
     }
 
+    // BOUNCE controls the actual release time of an independent tail envelope:
+    // 25 ms (tight) -> approximately 112 ms (neutral) -> 500 ms (long).
+    // The ratio against the unchanged reference envelope converts that release
+    // difference into a smooth gain contour applied only to the tail region.
+    const double tailReleaseSeconds = 0.025 * std::pow(20.0, bounce);
+    const double tailReleaseCoeff = 1.0 - std::exp(-1.0 / (tailReleaseSeconds * sr));
+    const double tailCoeff = linkedMagnitude > mTailEnv[0] ? tailAttack : tailReleaseCoeff;
+    mTailEnv[0] += tailCoeff * (linkedMagnitude - mTailEnv[0]);
+
     double tailMask = 0.0;
-    double tailGain = 1.0;
+    double tailGainTarget = 1.0;
     if (mTailActive[0] && mPeakSinceTransient[0] > 1.0e-5)
     {
       mTailAgeSamples[0] += 1.0;
-      const double decayProgress = Clamp(
-        (mPeakSinceTransient[0] * 0.78 - mSlowEnv[0]) /
-        std::max(mPeakSinceTransient[0] * 0.55, 1.0e-7), 0.0, 1.0);
-      tailMask = decayProgress;
+      const double tailStart = mPeakSinceTransient[0] * 0.78;
+      const double tailSpan = std::max(mPeakSinceTransient[0] * 0.62, 1.0e-7);
+      const double t = Clamp((tailStart - mSlowEnv[0]) / tailSpan, 0.0, 1.0);
+      tailMask = t * t * (3.0 - 2.0 * t); // smoothstep: no abrupt region boundary
 
-      // 50% is exactly neutral. Below centre, the existing decay is smoothly
-      // attenuated; above centre, more of that existing decay is retained and
-      // gently emphasized. No samples are synthesized after the input ends.
-      const double amount = std::abs(bouncePosition);
-      const double timeConstant = 0.060 + 0.300 * amount;
-      const double ageSeconds = mTailAgeSamples[0] / sr;
-      const double tailProgress = 1.0 - std::exp(-ageSeconds / timeConstant);
-      const double tailDb = bouncePosition < 0.0
-        ? -24.0 * amount * tailProgress
-        : 12.0 * amount * tailProgress;
-      tailGain = DbToGain(tailDb);
+      const double envelopeRatio = mTailEnv[0] / std::max(mSlowEnv[0], 1.0e-7);
+      tailGainTarget = Clamp(envelopeRatio, 0.25, 2.0);
+      if (mSlowEnv[0] < 1.0e-6 && mTailEnv[0] < 1.0e-6)
+      {
+        mTailActive[0] = false;
+        mPeakSinceTransient[0] = 0.0;
+      }
     }
+    mTailGain[0] += tailGainCoeff * (tailGainTarget - mTailGain[0]);
 
-    // Complementary attack/body/tail weights are shared by both channels.
+    // Complementary weights always sum to one. SAUCE touches the attack
+    // component, JUICE the body, and BOUNCE the detected release/tail only.
     const double attackWeight = transientMask;
     const double decayWeight = tailMask * (1.0 - attackWeight);
     const double bodyWeight = std::max(0.0, 1.0 - attackWeight - decayWeight);
 
-    double linkedPeak = 0.0;
     for (int c = 0; c < nChans; ++c)
     {
       const double x = dry[c];
       double y = x * (attackWeight * sauceGain +
                       bodyWeight * juiceGain +
-                      decayWeight * tailGain);
+                      decayWeight * mTailGain[0]);
 
-      // CHILLI is bypassed exactly at zero. Above zero it applies a bounded,
-      // peak-focused soft clip curve; the final linked limiter is independent.
+      // Four-times linear-interpolation oversampling around the nonlinear
+      // transfer, followed by a four-point average decimator. Zero is an exact
+      // bypass: no nonlinear operation or oversampling coloration is applied.
       if (chilli > 1.0e-5)
       {
-        const double ax = std::abs(y);
-        const double knee = 0.35;
-        if (ax > knee)
+        const double drive = 1.0 + 14.0 * chilli;
+        const double norm = std::tanh(drive);
+        double sum = 0.0;
+        for (int k = 1; k <= 4; ++k)
         {
-          const double drive = 1.0 + chilli * 12.0;
-          const double normalized = Clamp((ax - knee) / (1.0 - knee), 0.0, 1.0);
-          const double shaped = knee + (1.0 - knee) *
-            std::tanh(normalized * drive) / std::tanh(drive);
-          y = std::copysign(shaped, y);
+          const double t = static_cast<double>(k) * 0.25;
+          const double interpolated = mChilliPrev[c] + (y - mChilliPrev[c]) * t;
+          sum += std::tanh(drive * interpolated) / norm;
         }
+        y = sum * 0.25;
       }
+      mChilliPrev[c] = y;
       wet[c] = y;
     }
 
+    // Linear dry/wet crossfade, then final LEVEL trim.
+    double linkedPeak = 0.0;
     for (int c = 0; c < nChans; ++c)
     {
       const double blended = dry[c] * (1.0 - mix) + wet[c] * mix;
       wet[c] = blended * outputGain;
-      linkedPeak = std::max(linkedPeak, std::abs(wet[c]));
+
+      // 4x linear inter-sample peak estimate. This is not a lookahead limiter,
+      // but catches peaks between samples better than a sample-only detector.
+      for (int k = 1; k <= 4; ++k)
+      {
+        const double t = static_cast<double>(k) * 0.25;
+        const double estimate = mLimiterPrev[c] + (wet[c] - mLimiterPrev[c]) * t;
+        linkedPeak = std::max(linkedPeak, std::abs(estimate));
+      }
+      mLimiterPrev[c] = wet[c];
     }
 
-    // Instantaneous linked peak attack with a smooth release protects both
-    // channels together. This is a sample-peak safety stage, not a true-peak
-    // oversampled limiter.
     const double targetLimiterGain = linkedPeak > ceiling ? ceiling / linkedPeak : 1.0;
     if (targetLimiterGain < mLimiterGain)
       mLimiterGain = targetLimiterGain;
