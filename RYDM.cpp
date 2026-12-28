@@ -8,6 +8,11 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <cstdio>
+#include <cstring>
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -17,13 +22,40 @@ inline double Clamp(double x, double lo, double hi) { return std::max(lo, std::m
 // are deliberately swallowed so diagnostics can never prevent plugin loading.
 void RYDMLog(const char* message) noexcept
 {
+  // Always emit to the Windows debugger first. This remains useful even when
+  // the host's environment or filesystem permissions prevent file logging.
+#if defined(_WIN32)
+  char debugLine[1024] = {};
+  std::snprintf(debugLine, sizeof(debugLine), "[RYDM %s] %s\\n", PLUG_VERSION_STR, message);
+  OutputDebugStringA(debugLine);
+
+  // Use Win32 file APIs and the per-user temp directory rather than relying
+  // on the C++ filesystem/runtime environment inside a DAW host.
+  char tempPath[MAX_PATH] = {};
+  const DWORD tempLength = GetTempPathA(MAX_PATH, tempPath);
+  if (tempLength > 0 && tempLength < MAX_PATH)
+  {
+    char logPath[MAX_PATH] = {};
+    const int pathLength = std::snprintf(logPath, sizeof(logPath), "%sRYDM-diagnostic.log", tempPath);
+    if (pathLength > 0 && pathLength < static_cast<int>(sizeof(logPath)))
+    {
+      HANDLE file = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+      if (file != INVALID_HANDLE_VALUE)
+      {
+        DWORD written = 0;
+        WriteFile(file, debugLine, static_cast<DWORD>(std::strlen(debugLine)), &written, nullptr);
+        CloseHandle(file);
+      }
+    }
+  }
+#else
   try
   {
     static std::mutex logMutex;
     std::lock_guard<std::mutex> lock(logMutex);
     const char* localAppData = std::getenv("LOCALAPPDATA");
     if (!localAppData || !*localAppData) return;
-
     const std::filesystem::path directory =
       std::filesystem::path(localAppData) / "RYDM" / "Logs";
     std::filesystem::create_directories(directory);
@@ -32,6 +64,7 @@ void RYDMLog(const char* message) noexcept
       log << "[RYDM " << PLUG_VERSION_STR << "] " << message << std::endl;
   }
   catch (...) {}
+#endif
 }
 inline double DbToGain(double db) { return std::pow(10.0, db / 20.0); }
 inline double SmoothStep(double current, double target, double coeff)
