@@ -72,7 +72,12 @@ public:
     }
 
     for (int c = 0; c < channels; ++c)
-      wetOut[c] = enabled ? filtered[c] : bypass[c];
+    {
+      // FIR decimation can ring slightly beyond a bounded nonlinear input.
+      // Keep the saturator output bounded after filtering as well.
+      const double safeFiltered = std::max(-1.0, std::min(1.0, filtered[c]));
+      wetOut[c] = enabled ? safeFiltered : bypass[c];
+    }
 
     mDelayPosition = (mDelayPosition + 1) % kLatencySamples;
   }
