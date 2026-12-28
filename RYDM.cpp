@@ -42,13 +42,13 @@ RYDM::RYDM(const InstanceInfo& info)
     const float start = 105.f;
     const float step = 137.f;
     const IColor accent(255, 245, 133, 46);
-    g->AttachControl(new IVKnobControl(IRECT(start + step*0, y, start + step*0 + knob, y + knob), kBounce, "BOUNCE", accent));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*1, y, start + step*1 + knob, y + knob), kSauce, "SAUCE", accent));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*2, y, start + step*2 + knob, y + knob), kChilli, "CHILLI", accent));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*3, y, start + step*3 + knob, y + knob), kGroove, "GROOVE", accent));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*4, y, start + step*4 + knob, y + knob), kJuice, "JUICE", accent));
-    g->AttachControl(new IVKnobControl(IRECT(start + step*5, y, start + step*5 + knob, y + knob), kLevel, "LEVEL", accent));
-    g->AttachControl(new IVKnobControl(IRECT(375, 405, 475, 505), kMix, "MIX", IColor(255, 70, 190, 220)));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*0, y, start + step*0 + knob, y + knob), kBounce, "BOUNCE"));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*1, y, start + step*1 + knob, y + knob), kSauce, "SAUCE"));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*2, y, start + step*2 + knob, y + knob), kChilli, "CHILLI"));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*3, y, start + step*3 + knob, y + knob), kGroove, "GROOVE"));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*4, y, start + step*4 + knob, y + knob), kJuice, "JUICE"));
+    g->AttachControl(new IVKnobControl(IRECT(start + step*5, y, start + step*5 + knob, y + knob), kLevel, "LEVEL"));
+    g->AttachControl(new IVKnobControl(IRECT(375, 405, 475, 505), kMix, "MIX"));
     g->AttachControl(new ITextControl(IRECT(38, 510, 860, 540), "BOUNCE / BODY / EDGE / FEEL / DENSITY", IText(10, IColor(255, 95, 111, 132), "Arial", ETextStyle::Bold)));
   };
 #endif
@@ -98,7 +98,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       const double bodyCoeff = absX > mSustainEnv[c] ? bodyAttack : bodyRelease;
       mSustainEnv[c] += bodyCoeff * (absX - mSustainEnv[c]);
 
-      const double transient = std::max(0.0, absX - mSustainEnv[c] * (0.55 + 0.35 * groove));
+      const double transient = std::max(0.0, mAttackEnv[c] - mSustainEnv[c] * (0.55 + 0.35 * groove));
       const double transientGain = Clamp(1.0 + bounce * 2.2, 0.05, 3.2);
       const double bodyGain = Clamp(1.0 + sauce * 1.5, 0.05, 2.5);
       double shaped = x + std::copysign(transient * (transientGain - 1.0), x);
