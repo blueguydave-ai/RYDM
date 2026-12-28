@@ -260,7 +260,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
         if (ax > knee)
         {
           const double drive = 1.0 + chilli * 12.0;
-          const double normalized = Clamp((ax - knee) / (1.0 - knee), 0.0, 1.5);
+          const double normalized = Clamp((ax - knee) / (1.0 - knee), 0.0, 1.0);
           const double shaped = knee + (1.0 - knee) *
             std::tanh(normalized * drive) / std::tanh(drive);
           y = std::copysign(shaped, y);
