@@ -154,7 +154,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const double fastRelease = 1.0 - std::exp(-1.0 / (0.025 * sr));
   const double slowAttack = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double slowRelease = 1.0 - std::exp(-1.0 / (0.120 * sr));
-  const double tailAttack = 1.0 - std::exp(-1.0 / (0.001 * sr));
+  const double tailAttack = slowAttack;
   const double tailGainCoeff = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double limiterRelease = 1.0 - std::exp(-1.0 / (0.080 * sr));
   const double ceiling = DbToGain(-1.0);
@@ -218,7 +218,9 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     // 25 ms (tight) -> approximately 112 ms (neutral) -> 500 ms (long).
     // The ratio against the unchanged reference envelope converts that release
     // difference into a smooth gain contour applied only to the tail region.
-    const double tailReleaseSeconds = 0.025 * std::pow(20.0, bounce);
+    const double tailReleaseSeconds = bounce <= 0.5
+      ? 0.025 * std::pow(4.8, bounce * 2.0)
+      : 0.120 * std::pow(4.1666666667, (bounce - 0.5) * 2.0);
     const double tailReleaseCoeff = 1.0 - std::exp(-1.0 / (tailReleaseSeconds * sr));
     const double tailCoeff = linkedMagnitude > mTailEnv[0] ? tailAttack : tailReleaseCoeff;
     mTailEnv[0] += tailCoeff * (linkedMagnitude - mTailEnv[0]);
