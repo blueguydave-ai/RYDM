@@ -48,9 +48,16 @@ jobs:
           if (!$plugin) { throw 'RYDM VST3 bundle is missing Contents/x86_64-win/RYDM.vst3.' }
 
           $stage = Join-Path $PWD 'build/out/RYDM.vst3'
-          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path (Split-Path $stage) | Out-Null
-          Copy-Item $plugin.FullName $stage -Recurse
+          $pluginPath = [System.IO.Path]::GetFullPath($plugin.FullName)
+          $stagePath = [System.IO.Path]::GetFullPath($stage)
+
+          # iPlug2 already emits the bundle at build/out/RYDM.vst3.
+          # Avoid deleting the source when source and staging paths are identical.
+          if ($pluginPath -ne $stagePath) {
+            if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path (Split-Path $stage) | Out-Null
+            Copy-Item $plugin.FullName $stage -Recurse
+          }
 
           $binary = Join-Path $stage 'Contents/x86_64-win/RYDM.vst3'
           if (!(Test-Path $binary)) { throw 'Staged VST3 binary is missing.' }
