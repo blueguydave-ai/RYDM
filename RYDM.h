@@ -33,7 +33,6 @@ private:
   bool mWasTransient = false;
   double mTailEnv[2] {0.0, 0.0};
   double mTailGain[2] {1.0, 1.0};
-  double mChilliPrev[2] {0.0, 0.0};
   double mLimiterPrev[2] {0.0, 0.0};
 
   // Parameter smoothing state, in EParams order.
