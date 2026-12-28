@@ -32,7 +32,7 @@ jobs:
       - name: Configure VST3 build
         shell: pwsh
         run: |
-          $iplugPath = ((Resolve-Path 'external/iPlug2').Path -replace '\\', '/')
+          $iplugPath = ((Resolve-Path 'external/iPlug2').Path -replace '\\\\', '/')
           cmake -S . -B build -A x64 "-DIPLUG2_DIR=$iplugPath" -DIPLUG_DEPLOY_PLUGINS=OFF
 
       - name: Compile RYDM VST3
@@ -69,7 +69,13 @@ jobs:
       - name: Package single EXE installer
         shell: pwsh
         run: |
-          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer/RYDM.iss
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            $iscc = Join-Path $env:ProgramFiles 'Inno Setup 6/ISCC.exe'
+          }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found. Checked: $iscc" }
+
+          & $iscc installer/RYDM.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup packaging failed.' }
           $installer = 'installer/output/RYDM-Installer-Windows.exe'
           if (!(Test-Path $installer)) { throw 'Installer EXE was not created.' }
