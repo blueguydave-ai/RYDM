@@ -57,7 +57,22 @@ RYDM::RYDM(const InstanceInfo& info)
     // Central display panel and readable signal-flow explanation.
     g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panel, frame, 10.f));
     g->AttachControl(new ITextControl(IRECT(54, 124, 846, 151), "SHAPE THE HIT. CONTROL THE HANG. KEEP THE PEAKS IN CHECK.", IText(15, white, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(54, 154, 846, 179), "BOUNCE = TAIL TIME     SAUCE = ATTACK     CHILLI = LIMITER DRIVE", IText(11, amber, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(54, 154, 448, 179), "BOUNCE = TAIL   /   SAUCE = ATTACK   /   CHILLI = LIMITER", IText(10, amber, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ILambdaControl(IRECT(470, 151, 846, 181),
+      [](ILambdaControl* pCaller, IGraphics& ctx, IRECT& r) {
+        float wave[96];
+        for (int i = 0; i < 96; ++i) {
+          const float t = static_cast<float>(i) / 95.f;
+          const float envelope = 0.18f + 0.82f * std::exp(-t * 3.2f);
+          wave[i] = 0.5f + 0.34f * envelope * std::sin(t * 18.f * 3.14159265f);
+        }
+        ctx.DrawData(IColor(255, 245, 166, 83), r, wave, 96, nullptr, nullptr, 2.0f);
+        for (int i = 0; i < 9; ++i) {
+          const float px = r.L + 14.f + i * (r.W() - 28.f) / 8.f;
+          const float py = r.MH() + std::sin(i * 0.9f) * 4.f;
+          ctx.FillCircle(IColor(170, 255, 190, 115), px, py, (i % 3 == 0) ? 2.0f : 1.2f);
+        }
+      }, 1000, false));
 
     const IVStyle knobStyle {
       true, true,
