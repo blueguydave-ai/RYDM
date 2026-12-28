@@ -9,7 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  test-dsp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout RYDM
+        uses: actions/checkout@v4
+      - name: Compile DSP regression tests
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/RYDMDSPTests.cpp -o rydm-dsp-tests
+      - name: Run DSP regression tests
+        run: ./rydm-dsp-tests
+
   build-windows:
+    needs: test-dsp
     runs-on: windows-2022
     steps:
       - name: Checkout RYDM
