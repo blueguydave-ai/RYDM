@@ -30,6 +30,11 @@ private:
   double mPeakSinceTransient[2] {0.0, 0.0};
   double mTailAgeSamples[2] {0.0, 0.0};
   bool mTailActive[2] {false, false};
+  bool mWasTransient = false;
+  double mTailEnv[2] {0.0, 0.0};
+  double mTailGain[2] {1.0, 1.0};
+  double mChilliPrev[2] {0.0, 0.0};
+  double mLimiterPrev[2] {0.0, 0.0};
 
   // Parameter smoothing state, in EParams order.
   double mSmooth[kNumParams] {50.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
