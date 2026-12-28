@@ -40,22 +40,36 @@ RYDM::RYDM(const InstanceInfo& info)
   };
   mLayoutFunc = [&](IGraphics* g) {
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
-    g->AttachPanelBackground(IColor(255, 11, 14, 20));
+    g->AttachPanelBackground(IColor(255, 7, 9, 14));
 
     const IColor white(255, 239, 243, 248);
     const IColor muted(255, 145, 159, 178);
     const IColor amber(255, 245, 151, 64);
     const IColor cyan(255, 92, 207, 218);
-    const IColor panel(255, 20, 26, 36);
-    const IColor frame(255, 48, 60, 75);
+    const IColor chassis(255, 17, 22, 30);
+    const IColor panel(255, 23, 30, 41);
+    const IColor panelEdge(255, 57, 69, 83);
+    const IColor well(255, 8, 12, 19);
+    const IColor steel(255, 34, 43, 55);
 
-    // Strong, explicit text styling: labels are not left to default knob styles.
-    g->AttachControl(new ITextControl(IRECT(34, 18, 330, 72), "RYDM", IText(42, white, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(38, 70, 480, 98), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, amber, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(600, 30, 862, 58), "TRANSIENT  /  TAIL  /  PEAK CONTROL", IText(11, cyan, "Arial", EAlign::Far, EVAlign::Middle)));
+    // Layered chassis: outer machined plate, inset deck and raised control bays.
+    g->AttachControl(new IPanelControl(IRECT(12, 10, 888, 548), chassis, true));
+    g->AttachControl(new IPanelControl(IRECT(18, 16, 882, 542), panelEdge, true));
+    g->AttachControl(new IPanelControl(IRECT(22, 20, 878, 538), chassis, true));
+    g->AttachControl(new IPanelControl(IRECT(28, 104, 872, 536), steel, true));
+    g->AttachControl(new IPanelControl(IRECT(32, 108, 868, 532), chassis, true));
 
-    // Central display panel and readable signal-flow explanation.
-    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panel, true));
+    // Brand plate: RYDM is the instrument name; creator credit stays visible.
+    g->AttachControl(new IPanelControl(IRECT(30, 14, 870, 100), steel, true));
+    g->AttachControl(new IPanelControl(IRECT(34, 18, 866, 96), chassis, true));
+    g->AttachControl(new ITextControl(IRECT(46, 19, 330, 70), "RYDM", IText(42, white, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(49, 68, 480, 94), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, amber, "Arial", EAlign::Near, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(600, 30, 846, 58), "TRANSIENT  /  TAIL  /  PEAK CONTROL", IText(11, cyan, "Arial", EAlign::Far, EVAlign::Middle)));
+    g->AttachControl(new ITextControl(IRECT(600, 61, 846, 84), "PRECISION AUDIO SHAPING SYSTEM", IText(9, muted, "Arial", EAlign::Far, EVAlign::Middle)));
+
+    // Central OLED-style recess: dark glass cavity, inner metal lip and display.
+    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panelEdge, true));
+    g->AttachControl(new IPanelControl(IRECT(38, 116, 862, 186), well, true));
     g->AttachControl(new ITextControl(IRECT(54, 124, 846, 151), "SHAPE THE HIT. CONTROL THE HANG. KEEP THE PEAKS IN CHECK.", IText(15, white, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ITextControl(IRECT(54, 154, 448, 179), "BOUNCE = TAIL   /   SAUCE = ATTACK   /   CHILLI = LIMITER", IText(10, amber, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new ILambdaControl(IRECT(470, 151, 846, 181),
@@ -98,12 +112,17 @@ RYDM::RYDM(const InstanceInfo& info)
     for (int i = 0; i < 6; ++i)
     {
       const float x = start + step * i;
-      g->AttachControl(new IPanelControl(IRECT(x - 5.f, y - 12.f, x + knob + 5.f, y + 190.f), panel, true));
-      g->AttachControl(new IVKnobControl(IRECT(x + 5.f, y, x + knob - 5.f, y + knob - 4.f), params[i], labels[i], knobStyle, true));
+      // Each control sits in a machined raised bay with a dark countersunk knob well.
+      g->AttachControl(new IPanelControl(IRECT(x - 8.f, y - 16.f, x + knob + 8.f, y + 190.f), panelEdge, true));
+      g->AttachControl(new IPanelControl(IRECT(x - 4.f, y - 12.f, x + knob + 4.f, y + 186.f), panel, true));
+      g->AttachControl(new IPanelControl(IRECT(x + 1.f, y - 5.f, x + knob - 1.f, y + knob + 3.f), well, true));
+      g->AttachControl(new IPanelControl(IRECT(x + 7.f, y + 1.f, x + knob - 7.f, y + knob - 9.f), steel, true));
+      g->AttachControl(new IVKnobControl(IRECT(x + 9.f, y + 3.f, x + knob - 9.f, y + knob - 13.f), params[i], labels[i], knobStyle, true));
       g->AttachControl(new ITextControl(IRECT(x - 3.f, y + 120.f, x + knob + 3.f, y + 151.f), descriptions[i], IText(9, muted, "Arial", EAlign::Center, EVAlign::Middle)));
     }
 
-    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panel, true));
+    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panelEdge, true));
+    g->AttachControl(new IPanelControl(IRECT(38, 444, 862, 526), well, true));
     g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "MIX", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
     g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "DRY / WET", knobStyle, true));
     g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "JUICE shapes the body. LEVEL trims the output. MIX blends processed and dry audio.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
