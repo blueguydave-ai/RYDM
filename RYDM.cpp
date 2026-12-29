@@ -4,6 +4,7 @@
 #include "resources/resource.h"
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace
 {

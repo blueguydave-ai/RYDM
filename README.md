@@ -2,34 +2,31 @@
 
 **Make ordinary sounds hit differently.**
 
-RYDM is a creative sound-shaping VST3 for Windows. Its controls use musical language rather than engineering terminology.
+RYDM is a Windows VST3 sound-shaping effect with two processing modes.
 
-## V1 control concept
+## Track modes
 
-- **BOUNCE** — transient emphasis / front-edge impact.
-- **SAUCE** — sustain and body.
-- **CHILLI** — harmonic drive and edge.
-- **GROOVE** — envelope response time / feel.
-- **JUICE** — parallel density.
-- **LEVEL** — output trim.
-- **MIX** — dry/wet blend (secondary control).
+### Individual Track
+One shared SAUCE, BOUNCE and TAIL control set, with a LOW / MID / HIGH / ALL frequency selector. Each control has SHARP / MEDIUM / SLOW response options.
 
-The product is presented as a creative sound-enhancement instrument, not marketed by its underlying DSP category.
+### Full Track
+Independent LOW, MID and HIGH processing. Each band has its own SAUCE, BOUNCE and TAIL values, and each of those controls has its own SHARP / MEDIUM / SLOW response selector. Detection is stereo-linked inside each band; the three bands maintain independent detector and release states.
+
+## Controls
+- **SAUCE** — transient level / attack emphasis.
+- **BOUNCE** — release duration and amount.
+- **TAIL** — release contour.
+- **SHARP / MEDIUM / SLOW** — response profiles for each control.
+- **SATURATION** — harmonic drive.
+
+Full Track's band-specific parameters are individually exposed to the host for automation and editing.
 
 ## Build
-
-RYDM uses iPlug2 (zlib-licensed framework) and CMake. Only the VST3 format is built.
-
-Windows build is automated through GitHub Actions. The workflow builds the VST3, packages it into a per-user Windows installer, and uploads the installer EXE as a workflow artifact.
+RYDM uses iPlug2 and CMake. The GitHub Actions workflow runs DSP regression tests, compiles the Windows VST3, stages the bundle, and packages a Windows installer.
 
 ## Installation
+The installer places RYDM.vst3 under the system VST3 directory:
 
-The installer places `RYDM.vst3` in:
+C:\\Program Files\\Common Files\\VST3\\RYDM.vst3
 
-`%LOCALAPPDATA%\Programs\Common\VST3\RYDM.vst3`
-
-Then rescan plugins in the DAW.
-
-## Status
-
-Early development. Audio DSP, UI, host validation, and installer packaging are being implemented and tested.
+After installation, rescan VST3 plugins in the DAW.

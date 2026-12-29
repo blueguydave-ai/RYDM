@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RYDM VERSION 1.0.0)
+project(RYDM VERSION 2.1.0)
 
 if(NOT DEFINED IPLUG2_DIR)
   set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "Path to iPlug2")

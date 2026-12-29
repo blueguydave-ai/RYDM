@@ -2,8 +2,8 @@
 
 #define PLUG_NAME "RYDM"
 #define PLUG_MFR "waytoojayy"
-#define PLUG_VERSION_HEX 0x00020000
-#define PLUG_VERSION_STR "2.0.0"
+#define PLUG_VERSION_HEX 0x00020100
+#define PLUG_VERSION_STR "2.1.0"
 #define PLUG_UNIQUE_ID 'RyD1'
 #define PLUG_MFR_ID 'W2JY'
 #define PLUG_URL_STR "https://github.com/blueguydave-ai/RYDM"
