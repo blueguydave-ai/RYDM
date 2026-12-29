@@ -2,6 +2,7 @@
 #include "RYDMDSP.h"
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
+#include "resources/resource.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
@@ -108,93 +109,64 @@ RYDM::RYDM(const InstanceInfo& info)
   mLayoutFunc = [&](IGraphics* g) {
     RYDMLog("EDITOR_LAYOUT: layout callback entered");
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
-    g->AttachPanelBackground(IColor(255, 7, 9, 14));
+    g->EnableTooltips(true);
 
-    const IColor white(255, 239, 243, 248);
-    const IColor muted(255, 145, 159, 178);
-    const IColor amber(255, 245, 151, 64);
-    const IColor cyan(255, 92, 207, 218);
-    const IColor chassis(255, 17, 22, 30);
-    const IColor panel(255, 23, 30, 41);
-    const IColor panelEdge(255, 57, 69, 83);
-    const IColor well(255, 8, 12, 19);
-    const IColor steel(255, 34, 43, 55);
+    // Both supplied artworks are compiled into the VST3 resource table.
+    // background.jpg is deliberately loaded as JPEG: the repository file
+    // named background.png is JPEG-encoded, despite its filename.
+    const IBitmap background = g->LoadBitmap(RYDM_BACKGROUND);
+    const IBitmap knob = g->LoadBitmap(RYDM_KNOB);
+    if (background.IsValid())
+      g->AttachControl(new IBitmapControl(IRECT(0.f, 0.f, 770.f, 1000.f), background));
+    else
+      g->AttachPanelBackground(IColor(255, 8, 10, 15));
 
-    // Layered chassis: outer machined plate, inset deck and raised control bays.
-    g->AttachControl(new IPanelControl(IRECT(12, 10, 888, 548), chassis, true));
-    g->AttachControl(new IPanelControl(IRECT(18, 16, 882, 542), panelEdge, true));
-    g->AttachControl(new IPanelControl(IRECT(22, 20, 878, 538), chassis, true));
-    g->AttachControl(new IPanelControl(IRECT(28, 104, 872, 536), steel, true));
-    g->AttachControl(new IPanelControl(IRECT(32, 108, 868, 532), chassis, true));
+    const IColor label(235, 232, 237, 242);
+    const IColor amber(220, 238, 166, 91);
+    const IColor shadow(70, 0, 0, 0);
+    const IText labelStyle(15.f, label, "Arial", EAlign::Center, EVAlign::Middle);
 
-    // Brand plate.
-    g->AttachControl(new IPanelControl(IRECT(30, 14, 870, 100), steel, true));
-    g->AttachControl(new IPanelControl(IRECT(34, 18, 866, 96), chassis, true));
-    g->AttachControl(new ITextControl(IRECT(46, 19, 330, 70), "RYDM", IText(42, white, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(49, 68, 480, 94), "by waytoojayy  /  MAKE IT HIT DIFFERENT", IText(12, amber, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(600, 30, 846, 58), "TRANSIENT  /  TAIL  /  PEAK CONTROL", IText(11, cyan, "Arial", EAlign::Far, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(600, 61, 846, 84), "PRECISION AUDIO SHAPING SYSTEM", IText(9, muted, "Arial", EAlign::Far, EVAlign::Middle)));
-
-    // Central display.
-    g->AttachControl(new IPanelControl(IRECT(34, 112, 866, 190), panelEdge, true));
-    g->AttachControl(new IPanelControl(IRECT(38, 116, 862, 186), well, true));
-    g->AttachControl(new ITextControl(IRECT(54, 124, 846, 151), "SHAPE THE ATTACK. CONTROL THE BODY. TAME THE TAIL.", IText(15, white, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(54, 154, 448, 179), "BOUNCE = TAIL   /   SAUCE = ATTACK   /   JUICE = BODY", IText(10, amber, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ILambdaControl(IRECT(470, 151, 846, 181),
-      [](ILambdaControl* pCaller, IGraphics& ctx, IRECT& r) {
-        float wave[96];
-        for (int i = 0; i < 96; ++i) {
-          const float t = static_cast<float>(i) / 95.f;
-          const float envelope = 0.18f + 0.82f * std::exp(-t * 3.2f);
-          wave[i] = 0.5f + 0.34f * envelope * std::sin(t * 18.f * 3.14159265f);
-        }
-        ctx.DrawData(IColor(255, 245, 166, 83), r, wave, 96, nullptr, nullptr, 2.0f);
-        for (int i = 0; i < 9; ++i) {
-          const float px = r.L + 14.f + i * (r.W() - 28.f) / 8.f;
-          const float py = r.MH() + std::sin(i * 0.9f) * 4.f;
-          ctx.FillCircle(IColor(170, 255, 190, 115), px, py, (i % 3 == 0) ? 2.0f : 1.2f);
-        }
-      }, 1000, false));
-
-    const IVStyle knobStyle {
-      true, true,
-      { panel, white, amber, panelEdge, cyan, IColor(100, 0, 0, 0), IColor(255, 30, 39, 51), IColor(255, 35, 50, 65), IColor(255, 65, 91, 110) },
-      IText(13.f, white, "Arial", EAlign::Center, EVAlign::Middle)
+    struct KnobSlot { float cx; float cy; int param; const char* title; const char* hint; };
+    const KnobSlot slots[] = {
+      { 145.f, 650.f, kBounce, "BOUNCE", "TAIL LENGTH  /  -100  TO  +100" },
+      { 385.f, 650.f, kSauce, "SAUCE", "TRANSIENT SOFT  /  HARD" },
+      { 625.f, 650.f, kChilli, "FREQUENCY", "LOW  /  MID  /  HIGH  /  ALL" },
+      { 265.f, 855.f, kMix, "MIX", "DRY  /  WET" },
+      { 505.f, 855.f, kLevel, "VOLUME", "OUTPUT LEVEL" }
     };
 
-    const float knob = 104.f;
-    const float y = 226.f;
-    const float start = 42.f;
-    const float step = 137.f;
-    const char* labels[6] = { "BOUNCE", "SAUCE", "CHILLI", "GROOVE", "JUICE", "LEVEL" };
-    const char* descriptions[6] = {
-      "TAIL DECAY  /  SHORT ↔ LONG",
-      "ATTACK SOFT ↔ HARD  /  ±12 dB",
-      "HARMONIC SATURATION  /  0–100%",
-      "TRANSIENT DETECTION SENSITIVITY",
-      "BODY & SUSTAIN  /  ±12 dB",
-      "OUTPUT COMPENSATION  /  ±18 dB"
-    };
-    const int params[6] = { kBounce, kSauce, kChilli, kGroove, kJuice, kLevel };
-
-    for (int i = 0; i < 6; ++i)
+    if (knob.IsValid())
     {
-      const float x = start + step * i;
-      g->AttachControl(new IPanelControl(IRECT(x - 8.f, y - 16.f, x + knob + 8.f, y + 190.f), panelEdge, true));
-      g->AttachControl(new IPanelControl(IRECT(x - 4.f, y - 12.f, x + knob + 4.f, y + 186.f), panel, true));
-      g->AttachControl(new IPanelControl(IRECT(x + 1.f, y - 5.f, x + knob - 1.f, y + knob + 3.f), well, true));
-      g->AttachControl(new IPanelControl(IRECT(x + 7.f, y + 1.f, x + knob - 7.f, y + knob - 9.f), steel, true));
-      g->AttachControl(new IVKnobControl(IRECT(x + 9.f, y + 3.f, x + knob - 9.f, y + knob - 13.f), params[i], labels[i], knobStyle, true));
-      g->AttachControl(new ITextControl(IRECT(x - 3.f, y + 120.f, x + knob + 3.f, y + 151.f), descriptions[i], IText(9, muted, "Arial", EAlign::Center, EVAlign::Middle)));
+      for (const auto& slot : slots)
+      {
+        const float diameter = 112.f;
+        const IRECT knobBounds(slot.cx - diameter * 0.5f, slot.cy - diameter * 0.5f,
+                               slot.cx + diameter * 0.5f, slot.cy + diameter * 0.5f);
+        // Soft contact shadow, layered behind the real user-supplied knob art.
+        g->AttachControl(new ILambdaControl(
+          IRECT(knobBounds.L - 13.f, knobBounds.T - 13.f, knobBounds.R + 13.f, knobBounds.B + 13.f),
+          [shadow](ILambdaControl*, IGraphics& ctx, IRECT& r) {
+            const float cx = r.MW(), cy = r.MH() + 3.f;
+            ctx.FillCircle(IColor(18, 0, 0, 0), cx, cy, r.W() * 0.49f);
+            ctx.FillCircle(IColor(32, 0, 0, 0), cx, cy, r.W() * 0.43f);
+            ctx.FillCircle(shadow, cx, cy, r.W() * 0.36f);
+          }, 1000, false));
+        // The PNG itself is the zero-angle reference. Bipolar controls are
+        // initialized at their midpoint, so the diagonal pointer is preserved.
+        g->AttachControl(new IBKnobRotaterControl(knobBounds, knob, slot.param));
+        g->AttachControl(new ITextControl(
+          IRECT(slot.cx - 104.f, knobBounds.B + 5.f, slot.cx + 104.f, knobBounds.B + 31.f),
+          slot.title, labelStyle));
+        g->AttachControl(new ITextControl(
+          IRECT(slot.cx - 112.f, knobBounds.B + 30.f, slot.cx + 112.f, knobBounds.B + 52.f),
+          slot.hint, IText(9.f, amber, "Arial", EAlign::Center, EVAlign::Middle)));
+      }
     }
-
-    g->AttachControl(new IPanelControl(IRECT(34, 440, 866, 530), panelEdge, true));
-    g->AttachControl(new IPanelControl(IRECT(38, 444, 862, 526), well, true));
-    g->AttachControl(new ITextControl(IRECT(52, 449, 190, 476), "DRY / WET", IText(12, cyan, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new IVKnobControl(IRECT(205, 445, 275, 515), kMix, "MIX", knobStyle, true));
-    g->AttachControl(new ITextControl(IRECT(305, 449, 842, 480), "SAUCE shapes attacks. JUICE shapes body. BOUNCE shapes the decay.", IText(11, white, "Arial", EAlign::Near, EVAlign::Middle)));
-    g->AttachControl(new ITextControl(IRECT(305, 482, 842, 512), "CHILLI adds saturation. A separate linked limiter protects the output.", IText(10, muted, "Arial", EAlign::Near, EVAlign::Middle)));
-    RYDMLog("EDITOR_LAYOUT: all seven parameter controls and interface elements attached");
+    else
+    {
+      RYDMLog("EDITOR_LAYOUT: knob bitmap resource could not be loaded");
+    }
+    RYDMLog("EDITOR_LAYOUT: five artwork-based bitmap controls attached");
   };
 #endif
 }
