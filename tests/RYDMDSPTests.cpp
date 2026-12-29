@@ -67,6 +67,18 @@ int main()
     }
     Require(std::abs(RYDMTailCurve::Gain(24000.0, 48000.0, 0.0) - 1.0) < 1.0e-12,
             "zero BOUNCE must remain neutral");
+
+    const double linear = RYDMTailCurve::Gain(24000.0, 48000.0, 100.0, 1, 0.0);
+    const double downCurve = RYDMTailCurve::Gain(24000.0, 48000.0, 100.0, 1, 100.0);
+    const double upCurve = RYDMTailCurve::Gain(24000.0, 48000.0, 100.0, 1, -100.0);
+    Require(downCurve > linear && linear > upCurve,
+            "TAIL tension must order downward, linear, and upward release curves");
+
+    const double sharpBounce = RYDMTailCurve::Gain(9600.0, 48000.0, 100.0, 0, 0.0);
+    const double mediumBounce = RYDMTailCurve::Gain(9600.0, 48000.0, 100.0, 1, 0.0);
+    const double slowBounce = RYDMTailCurve::Gain(9600.0, 48000.0, 100.0, 2, 0.0);
+    Require(sharpBounce < mediumBounce && mediumBounce < slowBounce,
+            "BOUNCE response options must progressively lengthen the release");
     previous = 1.0;
     for (int n = 0; n < 48000; ++n)
     {
