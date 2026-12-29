@@ -179,7 +179,6 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const double fastRelease = 1.0 - std::exp(-1.0 / (0.025 * sr));
   const double slowAttack = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double slowRelease = 1.0 - std::exp(-1.0 / (0.120 * sr));
-  const double tailAttack = slowAttack;
   const double tailGainCoeff = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double limiterRelease = 1.0 - std::exp(-1.0 / (0.080 * sr));
   const double ceiling = DbToGain(-1.0);
@@ -227,6 +226,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       mPeakSinceTransient[0] = std::max(mFastEnv[0], mSlowEnv[0]);
       mTailActive[0] = false;
       mTailAgeSamples[0] = 0.0;
+      mTailGain[0] = 1.0;
     }
     mWasTransient = transientNow;
 
@@ -237,16 +237,6 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
         mTailActive[0] = true;
     }
 
-    // BOUNCE controls the actual release time of an independent tail envelope:
-    // 25 ms (tight) -> approximately 112 ms (neutral) -> 500 ms (long).
-    // The ratio against the unchanged reference envelope converts that release
-    // difference into a smooth gain contour applied only to the tail region.
-    const double tailReleaseSeconds = bounce <= 0.5
-      ? 0.025 * std::pow(4.8, bounce * 2.0)
-      : 0.120 * std::pow(4.1666666667, (bounce - 0.5) * 2.0);
-    const double tailReleaseCoeff = 1.0 - std::exp(-1.0 / (tailReleaseSeconds * sr));
-    const double tailCoeff = linkedMagnitude > mTailEnv[0] ? tailAttack : tailReleaseCoeff;
-    mTailEnv[0] += tailCoeff * (linkedMagnitude - mTailEnv[0]);
 
     double tailMask = 0.0;
     double tailGainTarget = 1.0;
@@ -258,9 +248,10 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       const double t = Clamp((tailStart - mSlowEnv[0]) / tailSpan, 0.0, 1.0);
       tailMask = t * t * (3.0 - 2.0 * t); // smoothstep: no abrupt region boundary
 
-      const double envelopeRatio = mTailEnv[0] / std::max(mSlowEnv[0], 1.0e-7);
-      tailGainTarget = Clamp(envelopeRatio, 0.25, 2.0);
-      if (mSlowEnv[0] < 1.0e-6 && mTailEnv[0] < 1.0e-6)
+      const double requestedGain = RYDMTailCurve::Gain(mTailAgeSamples[0], sr, mSmooth[kBounce]);
+      // Enforce a one-way envelope: no rebound within the same detected note.
+      tailGainTarget = std::min(mTailGain[0], requestedGain);
+      if (mSlowEnv[0] < 1.0e-6)
       {
         mTailActive[0] = false;
         mPeakSinceTransient[0] = 0.0;
