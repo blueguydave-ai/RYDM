@@ -82,7 +82,10 @@ public:
 
     if (newTransient)
     {
-      // Track the slow envelope peak, not the fast attack envelope. The slow\n      // detector is still rising at the transient entry; using mFastEnv here\n      // falsely starts the release immediately and attenuates the new attack.\n      mPeak = mSlowEnv;
+      // Track the slow envelope peak, not the fast attack envelope. The slow
+      // detector is still rising at the transient entry; using mFastEnv here
+      // falsely starts the release immediately and attenuates the new attack.
+      mPeak = mSlowEnv;
       mTailActive = false;
       mTailAge = 0.0;
       // Do not hard-reset the gain. Re-arm smoothly to prevent retrigger clicks.
