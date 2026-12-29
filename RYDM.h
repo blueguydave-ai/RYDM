@@ -4,11 +4,13 @@
 
 enum EParams
 {
-  kBounce = 0,
-  kSauce,
+  kSauce = 0,
+  kSauceShape,
+  kBounce,
+  kBounceShape,
+  kTailShape,
+  kSaturation,
   kFrequency,
-  kMix,
-  kVolume,
   kNumParams
 };
 
@@ -22,18 +24,21 @@ public:
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
-private:
-  // Per-channel envelope state used to separate attack, body and decay.
-  double mFastEnv[2] {0.0, 0.0};
-  double mSlowEnv[2] {0.0, 0.0};
-  double mPeakSinceTransient[2] {0.0, 0.0};
-  double mTailAgeSamples[2] {0.0, 0.0};
-  bool mTailActive[2] {false, false};
-  bool mWasTransient = false;
-  double mTailGain[2] {1.0, 1.0};
 
-  // Parameter smoothing state, in EParams order.
-  double mSmooth[kNumParams] {0.0, 0.0, 3.0, 100.0, 0.0};
+private:
+  // Linked transient detector and per-note release state.
+  double mFastEnv = 0.0;
+  double mSlowEnv = 0.0;
+  double mPeakSinceTransient = 0.0;
+  double mTailAgeSamples = 0.0;
+  double mTailGain = 1.0;
+  double mAttackWeight = 0.0;
+  double mSamplesSinceTransient = 1.0e9;
+  bool mTailActive = false;
+  bool mTransientArmed = true;
+
+  // Smoothed parameter values in EParams order.
+  double mSmooth[kNumParams] {0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 3.0};
   RYDMThreeBandSplitter mBandSplit[2];
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
