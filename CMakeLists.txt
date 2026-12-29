@@ -18,5 +18,8 @@ iplug_add_plugin(${PROJECT_NAME}
     RYDM.h
     config.h
     resources/resource.h
+    resources/main.rc
+    background.png
+    knob.png
   FORMATS VST3
 )
