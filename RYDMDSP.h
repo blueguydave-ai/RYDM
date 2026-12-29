@@ -91,6 +91,28 @@ private:
   int mDelayPosition = 0;
 };
 
+// Complementary one-pole crossover. The three bands sum back to the
+// original input sample, so changing the selector does not introduce a
+// crossover gain bump. Cutoffs are fixed at 250 Hz and 4 kHz.
+class RYDMThreeBandSplitter
+{
+public:
+  void Process(double input, double sampleRate, double& low, double& mid, double& high)
+  {
+    const double sr = std::max(sampleRate, 8000.0);
+    const double lowA = 1.0 - std::exp(-2.0 * 3.14159265358979323846 * 250.0 / sr);
+    const double highA = 1.0 - std::exp(-2.0 * 3.14159265358979323846 * 4000.0 / sr);
+    mLowState += lowA * (input - mLowState);
+    mWideState += highA * (input - mWideState);
+    low = mLowState;
+    mid = mWideState - mLowState;
+    high = input - mWideState;
+  }
+private:
+  double mLowState = 0.0;
+  double mWideState = 0.0;
+};
+
 // Linked stereo lookahead limiter. Its 9-frame window gives 8 samples of
 // lookahead. A 4x Catmull-Rom interpolation estimates inter-sample peaks;
 // this is an oversampled estimate, not a standards-certified true-peak meter.
