@@ -34,7 +34,9 @@ public:
   : IKnobControlBase(bounds, paramIdx)
   , IBitmapBase(bitmap)
   , mFrequencySelector(frequencySelector)
-  {}
+  {
+    AttachIControl(this);
+  }
 
   void Draw(IGraphics& g) override
   {
