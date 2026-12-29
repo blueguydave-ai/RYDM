@@ -3,9 +3,8 @@
 #include <array>
 #include <cmath>
 
-// Fixed 4x zero-order-hold oversampling followed by an even-length linear-phase
-// decimation low-pass. Its 30.5-sample FIR delay plus the 1.5-sample hold
-// centroid gives exactly 32 high-rate samples (8 host samples) at phase zero.
+// Fixed 4x oversampling path. It is used only when saturation is enabled;
+// the aligned bypass preserves the same latency when the drive is at zero.
 class RYDMChilliOversampler
 {
 public:
@@ -15,7 +14,7 @@ public:
 
   RYDMChilliOversampler()
   {
-    constexpr double fc = 0.125; // host Nyquist at 4x sample rate
+    constexpr double fc = 0.125;
     constexpr double pi = 3.14159265358979323846;
     double sum = 0.0;
     for (int n = 0; n < kTaps; ++n)
@@ -73,8 +72,6 @@ public:
 
     for (int c = 0; c < channels; ++c)
     {
-      // FIR decimation can ring slightly beyond a bounded nonlinear input.
-      // Keep the saturator output bounded after filtering as well.
       const double safeFiltered = std::max(-1.0, std::min(1.0, filtered[c]));
       wetOut[c] = enabled ? safeFiltered : bypass[c];
     }
@@ -91,26 +88,37 @@ private:
   int mDelayPosition = 0;
 };
 
-// Monotonic per-note tail contour. It never rises during one sound;
-// a detected new transient resets its age and therefore its gain to unity.
+// Monotonic per-note release. Bounce selects the available release duration;
+// its three response settings scale that duration. Tail selects the contour:
+// linear, convex/downward, or concave/upward. A release can never rebound.
 class RYDMTailCurve
 {
 public:
-  static double Gain(double ageSamples, double sampleRate, double bounce)
+  static double Gain(double ageSamples, double sampleRate, double bounce,
+                     int bounceShape, int tailShape)
   {
     const double amount = std::min(1.0, std::abs(bounce) / 100.0);
-    if (amount < 1.0e-9) return 1.0;
-    const double tau = bounce < 0.0
-      ? 0.055 + 0.295 * (1.0 - amount)
-      : 0.35 + 1.65 * amount;
+    if (amount < 1.0e-9)
+      return 1.0;
+
+    double duration = bounce < 0.0
+      ? 0.070 + 0.280 * (1.0 - amount)
+      : 0.350 + 1.650 * amount;
+
+    static constexpr double responseScale[3] = {0.65, 1.0, 1.50};
+    static constexpr double curvePower[3] = {1.0, 2.0, 0.5};
+    const int response = std::max(0, std::min(2, bounceShape));
+    const int contour = std::max(0, std::min(2, tailShape));
+    duration *= responseScale[response];
+
     const double elapsed = std::max(0.0, ageSamples) / std::max(1.0, sampleRate);
-    return 1.0 - amount * (1.0 - std::exp(-elapsed / tau));
+    const double progress = std::min(1.0, elapsed / std::max(0.001, duration));
+    const double shapedProgress = std::pow(progress, curvePower[contour]);
+    return 1.0 - amount * shapedProgress;
   }
 };
 
-// Complementary one-pole crossover. The three bands sum back to the
-// original input sample, so changing the selector does not introduce a
-// crossover gain bump. Cutoffs are fixed at 250 Hz and 4 kHz.
+// Complementary one-pole crossover. All three bands sum to the original.
 class RYDMThreeBandSplitter
 {
 public:
@@ -130,9 +138,8 @@ private:
   double mWideState = 0.0;
 };
 
-// Linked stereo lookahead limiter. Its 9-frame window gives 8 samples of
-// lookahead. A 4x Catmull-Rom interpolation estimates inter-sample peaks;
-// this is an oversampled estimate, not a standards-certified true-peak meter.
+// Linked stereo lookahead limiter; catches peaks introduced by attack boost
+// and saturation, with a smoothed release to avoid abrupt gain modulation.
 class RYDMLookaheadLimiter
 {
 public:
@@ -155,7 +162,6 @@ public:
         peak = std::max(peak, std::abs(mBuffer[c][index]));
       }
 
-      // Four-point cubic interpolation between interior sample pairs.
       for (int i = 1; i < kWindow - 2; ++i)
       {
         const double p0 = mBuffer[c][(oldest + i - 1) % kWindow];
@@ -178,7 +184,7 @@ public:
 
     const double targetGain = peak > ceiling ? ceiling / peak : 1.0;
     if (targetGain < mGain)
-      mGain = targetGain; // immediate attack, with future peak protection
+      mGain = targetGain;
     else
       mGain += releaseCoefficient * (targetGain - mGain);
 
