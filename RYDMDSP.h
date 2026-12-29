@@ -95,7 +95,7 @@ class RYDMTailCurve
 {
 public:
   static double Gain(double ageSamples, double sampleRate, double bounce,
-                     int bounceShape = 1, int tailShape = 0)
+                     int bounceShape = 1, double tailTension = 0.0)
   {
     const double amount = std::min(1.0, std::abs(bounce) / 100.0);
     if (amount < 1.0e-9)
@@ -106,14 +106,18 @@ public:
       : 0.350 + 1.650 * amount;
 
     static constexpr double responseScale[3] = {0.65, 1.0, 1.50};
-    static constexpr double curvePower[3] = {1.0, 2.0, 0.5};
     const int response = std::max(0, std::min(2, bounceShape));
-    const int contour = std::max(0, std::min(2, tailShape));
     duration *= responseScale[response];
 
     const double elapsed = std::max(0.0, ageSamples) / std::max(1.0, sampleRate);
     const double progress = std::min(1.0, elapsed / std::max(0.001, duration));
-    const double shapedProgress = std::pow(progress, curvePower[contour]);
+    const double tension = std::min(1.0, std::abs(tailTension) / 100.0);
+    // Negative TAIL values produce a concave/upward release; positive values
+    // produce a convex/downward release. The centre position is linear.
+    const double curvePower = tailTension < 0.0
+      ? 1.0 / (1.0 + 3.0 * tension)
+      : 1.0 + 3.0 * tension;
+    const double shapedProgress = std::pow(progress, curvePower);
     return 1.0 - amount * shapedProgress;
   }
 };
