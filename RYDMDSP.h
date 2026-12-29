@@ -159,3 +159,65 @@ private:
 
 using RYDMTailCurve = rydm::TailCurve;
 using RYDMThreeBandSplitter = rydm::ThreeBandSplitter;
+
+class RYDMChilliOversampler
+{
+public:
+  static constexpr int kLatencySamples = 8;
+  void ProcessFrame(const double* dryIn, const double* wetIn, int channels,
+                   double drive, bool enabled, double* dryOut, double* wetOut)
+  {
+    const double normalizer = std::max(std::tanh(std::max(1.0, drive)), 1.0e-9);
+    for (int c=0;c<channels;++c) {
+      dryOut[c]=mDry[c][mPos];
+      mDry[c][mPos]=dryIn[c];
+      if (!enabled) {
+        wetOut[c]=mWet[c][mPos];
+        mWet[c][mPos]=wetIn[c];
+      } else {
+        const double previous=mPrevious[c];
+        double sum=0.0;
+        for(int phase=1;phase<=4;++phase) {
+          const double t=static_cast<double>(phase)/4.0;
+          const double interpolated=previous+(wetIn[c]-previous)*t;
+          sum+=std::tanh(std::max(1.0,drive)*interpolated)/normalizer;
+        }
+        mPrevious[c]=wetIn[c];
+        mWet[c][mPos]=sum*0.25;
+        wetOut[c]=mWet[c][mPos];
+      }
+    }
+    mPos=(mPos+1)%kLatencySamples;
+  }
+private:
+  std::array<std::array<double,kLatencySamples>,2> mDry{};
+  std::array<std::array<double,kLatencySamples>,2> mWet{};
+  std::array<double,2> mPrevious{};
+  int mPos=0;
+};
+
+class RYDMLookaheadLimiter
+{
+public:
+  static constexpr int kLookaheadSamples=8;
+  static constexpr int kWindow=kLookaheadSamples+1;
+  void ProcessFrame(const double* input,int channels,double ceiling,
+                    double releaseCoefficient,double* output)
+  {
+    for(int c=0;c<channels;++c) mBuffer[c][mWrite]=input[c];
+    const int oldest=(mWrite+1)%kWindow;
+    double peak=0.0;
+    for(int c=0;c<channels;++c)
+      for(int i=0;i<kWindow;++i)
+        peak=std::max(peak,std::abs(mBuffer[c][(oldest+i)%kWindow]));
+    const double target=peak>ceiling?ceiling/peak:1.0;
+    if(target<mGain) mGain=target;
+    else mGain+=releaseCoefficient*(target-mGain);
+    for(int c=0;c<channels;++c) output[c]=mBuffer[c][oldest]*mGain;
+    mWrite=oldest;
+  }
+private:
+  std::array<std::array<double,kWindow>,2> mBuffer{};
+  int mWrite=0;
+  double mGain=1.0;
+};

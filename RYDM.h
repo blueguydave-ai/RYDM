@@ -4,13 +4,12 @@
 
 enum EParams
 {
-  kSauce = 0,
-  kSauceShape,
-  kBounce,
-  kBounceShape,
-  kTail,
+  kMode = 0, // 0 Individual Track, 1 Full Track
+  kSauce, kSauceShape, kBounce, kBounceShape, kTail, kTailShape, kFrequency,
   kSaturation,
-  kFrequency,
+  kLowSauce, kLowSauceShape, kLowBounce, kLowBounceShape, kLowTail, kLowTailShape,
+  kMidSauce, kMidSauceShape, kMidBounce, kMidBounceShape, kMidTail, kMidTailShape,
+  kHighSauce, kHighSauceShape, kHighBounce, kHighBounceShape, kHighTail, kHighTailShape,
   kNumParams
 };
 
@@ -24,22 +23,10 @@ public:
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
-
 private:
-  // Linked transient detector and per-note release state.
-  double mFastEnv = 0.0;
-  double mSlowEnv = 0.0;
-  double mPeakSinceTransient = 0.0;
-  double mTailAgeSamples = 0.0;
-  double mTailGain = 1.0;
-  double mAttackWeight = 0.0;
-  double mSamplesSinceTransient = 1.0e9;
-  bool mTailActive = false;
-  bool mTransientArmed = true;
-
-  // Smoothed parameter values in EParams order.
-  double mSmooth[kNumParams] {0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 3.0};
+  double mSmooth[kNumParams] {};
   RYDMThreeBandSplitter mBandSplit[2];
+  rydm::BandDynamics mBandDynamics[3];
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
 };
