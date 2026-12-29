@@ -95,7 +95,7 @@ class RYDMTailCurve
 {
 public:
   static double Gain(double ageSamples, double sampleRate, double bounce,
-                     int bounceShape, int tailShape)
+                     int bounceShape = 1, int tailShape = 0)
   {
     const double amount = std::min(1.0, std::abs(bounce) / 100.0);
     if (amount < 1.0e-9)
