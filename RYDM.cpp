@@ -120,13 +120,13 @@ RYDM::RYDM(const InstanceInfo& info)
       if(knob.IsValid()) {
         auto* c=new RYDMBitmapKnob(r,knob,s.param,s.frequency);
         c->SetTooltip(s.tip);
-        g->AttachControl(c);
+        g->AttachControl(c,kNoTag,"individual");
       } else {
         auto* c=new IVKnobControl(r,s.param,s.name,DEFAULT_STYLE,true,false);
         c->SetTooltip(s.tip);
-        g->AttachControl(c);
+        g->AttachControl(c,kNoTag,"individual");
       }
-      g->AttachControl(new ITextControl(IRECT(s.x-58.f,r.B+5.f,s.x+58.f,r.B+26.f),s.name,label));
+      g->AttachControl(new ITextControl(IRECT(s.x-58.f,r.B+5.f,s.x+58.f,r.B+26.f),s.name,label),kNoTag,"individual");
     }
     g->AttachControl(new IVTabSwitchControl(
       IRECT(16.f,697.f,128.f,724.f),kSauceShape,{"SHARP","MED","SLOW"},"",
@@ -138,9 +138,36 @@ RYDM::RYDM(const InstanceInfo& info)
       IRECT(264.f,697.f,376.f,724.f),kTailShape,{"SHARP","MED","SLOW"},"",
       optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"individual");
 
-    // Full Track's 18 independent controls are exposed as named host parameters.
-    // The faceplate mode selector switches the DSP bank; the host's parameter
-    // browser can automate each band's three knobs and three response selectors.
+    // Full Track: independent LOW / MID / HIGH columns. Each control gets
+    // its own response selector; all controls are hidden in Individual mode.
+    const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
+    const char* bandNames[3]={"LOW","MID","HIGH"};
+    const float centers[3]={108.f,320.f,532.f};
+    const char* controlNames[3]={"SAUCE","BOUNCE","TAIL"};
+    for(int b=0;b<3;++b) {
+      const float x=centers[b];
+      g->AttachControl(new ITextControl(IRECT(x-70.f,516.f,x+70.f,536.f),bandNames[b],label),kNoTag,"full");
+      for(int k=0;k<3;++k) {
+        const int p=starts[b]+k*2;
+        const float cy=568.f+static_cast<float>(k)*88.f;
+        const IRECT r(x-23.f,cy-23.f,x+23.f,cy+23.f);
+        if(knob.IsValid()) {
+          auto* c=new RYDMBitmapKnob(r,knob,p,false);
+          c->SetTooltip((std::string(bandNames[b])+" "+controlNames[k]).c_str());
+          g->AttachControl(c,kNoTag,"full");
+        } else {
+          auto* c=new IVKnobControl(r,p,controlNames[k],DEFAULT_STYLE,true,false);
+          g->AttachControl(c,kNoTag,"full");
+        }
+        g->AttachControl(new ITextControl(IRECT(x-58.f,r.B+1.f,x+58.f,r.B+16.f),controlNames[k],label),kNoTag,"full");
+        g->AttachControl(new IVTabSwitchControl(
+          IRECT(x-62.f,cy+27.f,x+62.f,cy+48.f),p+1,{"SHARP","MED","SLOW"},"",
+          optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"full");
+      }
+    }
+    const bool fullInitially=GetParam(kMode)->Int()>0;
+    g->ForControlInGroup("individual",[fullInitially](IControl* c){c->Hide(fullInitially);});
+    g->ForControlInGroup("full",[fullInitially](IControl* c){c->Hide(!fullInitially);});
   };
 #endif
 }
