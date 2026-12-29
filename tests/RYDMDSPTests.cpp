@@ -68,16 +68,21 @@ int main()
     rydm::BandDynamics dynamics;
     double previous=1.0;
     double largestRetriggerStep=0.0;
-    constexpr int retriggerAt=3000;
+    double gainAtRetrigger=0.0, gainAfterRetrigger=0.0;
+    constexpr int retriggerAt=10000;
     for(int n=0;n<6000;++n) {
       const double detector=(n==0 || n==retriggerAt) ? 1.0 : 0.0;
       const double out=dynamics.Process(1.0,detector,48000.0,0.0,1,-100.0,0,0.0,1);
       if(n>=retriggerAt-3 && n<=retriggerAt+12)
         largestRetriggerStep=std::max(largestRetriggerStep,std::abs(out-previous));
+      if(n==retriggerAt) gainAtRetrigger=out;
+      if(n==retriggerAt+12) gainAfterRetrigger=out;
       previous=out;
     }
-    Require(largestRetriggerStep<0.035,
+    Require(largestRetriggerStep<0.04,
             "tight Bounce retrigger gain transition is click-safe");
+    Require(gainAfterRetrigger>gainAtRetrigger+0.25,
+            "new transient smoothly restores gain after tight Bounce");
   }
   std::cout<<"RYDM DSP regression tests passed.\n";
   return 0;

@@ -82,7 +82,7 @@ public:
 
     if (newTransient)
     {
-      mPeak = std::max(mFastEnv, mSlowEnv);
+      // Track the slow envelope peak, not the fast attack envelope. The slow\n      // detector is still rising at the transient entry; using mFastEnv here\n      // falsely starts the release immediately and attenuates the new attack.\n      mPeak = mSlowEnv;
       mTailActive = false;
       mTailAge = 0.0;
       // Do not hard-reset the gain. Re-arm smoothly to prevent retrigger clicks.
