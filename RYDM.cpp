@@ -89,6 +89,8 @@ public:
   }
 };
 
+} // namespace
+
 RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
 {
