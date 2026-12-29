@@ -16,8 +16,10 @@ public:
 
   void Draw(IGraphics& g) override
   {
-    if(mBitmap.IsValid())
-      g.DrawFittedBitmap(mBitmap, mRECT, &GetBlend());
+    if(mBitmap.IsValid()) {
+      IBlend blend=GetBlend();
+      g.DrawFittedBitmap(mBitmap, mRECT, &blend);
+    }
   }
 
   void OnRescale() override
