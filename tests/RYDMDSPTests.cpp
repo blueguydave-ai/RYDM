@@ -46,6 +46,18 @@ int main()
   }
 
   {
+    RYDMThreeBandSplitter splitter;
+    double low = 0.0, mid = 0.0, high = 0.0;
+    for (int n = 0; n < 20000; ++n)
+    {
+      const double input = 0.7 * std::sin(2.0 * 3.141592653589793 * 0.037 * n);
+      splitter.Process(input, 48000.0, low, mid, high);
+      Require(std::abs((low + mid + high) - input) < 1.0e-12,
+              "three frequency bands must reconstruct the input exactly");
+    }
+  }
+
+  {
     RYDMLookaheadLimiter limiter;
     double input[2] = {}, output[2] = {};
     for (int n = 0; n <= 8; ++n)
