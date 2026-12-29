@@ -70,7 +70,7 @@ int main()
     double largestRetriggerStep=0.0;
     double gainAtRetrigger=0.0, gainAfterRetrigger=0.0;
     constexpr int retriggerAt=10000;
-    for(int n=0;n<6000;++n) {
+    for(int n=0;n<retriggerAt+20;++n) {
       const double detector=(n==0 || n==retriggerAt) ? 1.0 : 0.0;
       const double out=dynamics.Process(1.0,detector,48000.0,0.0,1,-100.0,0,0.0,1);
       if(n>=retriggerAt-3 && n<=retriggerAt+12)
