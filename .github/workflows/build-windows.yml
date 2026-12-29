@@ -2,7 +2,7 @@ name: Build RYDM VST3 and Windows Installer
 
 on:
   push:
-    branches: [ main, 'diagnostics/**' ]
+    branches: [ main, 'diagnostics/**', 'feature/track-modes-audio-ui' ]
   workflow_dispatch:
 
 permissions:
