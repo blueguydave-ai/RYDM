@@ -3,180 +3,170 @@
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
 #include "resources/resource.h"
-#include <cmath>
 #include <algorithm>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <mutex>
-#include <cstdio>
-#include <cstring>
-#if defined(_WIN32)
-#include <windows.h>
-#endif
+#include <cmath>
 
 namespace
 {
-inline double Clamp(double x, double lo, double hi) { return std::max(lo, std::min(hi, x)); }
-
-// Writes lightweight diagnostics outside the audio callback. Logging failures
-// are deliberately swallowed so diagnostics can never prevent plugin loading.
-void RYDMLog(const char* message) noexcept
+inline double Clamp(double x, double lo, double hi)
 {
-  // Always emit to the Windows debugger first. This remains useful even when
-  // the host's environment or filesystem permissions prevent file logging.
-#if defined(_WIN32)
-  char debugLine[1024] = {};
-  std::snprintf(debugLine, sizeof(debugLine), "[RYDM %s] %s\\n", PLUG_VERSION_STR, message);
-  OutputDebugStringA(debugLine);
-
-  // Use Win32 file APIs and the per-user temp directory rather than relying
-  // on the C++ filesystem/runtime environment inside a DAW host.
-  char tempPath[MAX_PATH] = {};
-  const DWORD tempLength = GetTempPathA(MAX_PATH, tempPath);
-  if (tempLength > 0 && tempLength < MAX_PATH)
-  {
-    char logPath[MAX_PATH] = {};
-    const int pathLength = std::snprintf(logPath, sizeof(logPath), "%sRYDM-diagnostic.log", tempPath);
-    if (pathLength > 0 && pathLength < static_cast<int>(sizeof(logPath)))
-    {
-      HANDLE file = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-      if (file != INVALID_HANDLE_VALUE)
-      {
-        DWORD written = 0;
-        WriteFile(file, debugLine, static_cast<DWORD>(std::strlen(debugLine)), &written, nullptr);
-        CloseHandle(file);
-      }
-    }
-  }
-#else
-  try
-  {
-    static std::mutex logMutex;
-    std::lock_guard<std::mutex> lock(logMutex);
-    const char* localAppData = std::getenv("LOCALAPPDATA");
-    if (!localAppData || !*localAppData) return;
-    const std::filesystem::path directory =
-      std::filesystem::path(localAppData) / "RYDM" / "Logs";
-    std::filesystem::create_directories(directory);
-    std::ofstream log(directory / "rydm.log", std::ios::out | std::ios::app);
-    if (log)
-      log << "[RYDM " << PLUG_VERSION_STR << "] " << message << std::endl;
-  }
-  catch (...) {}
-#endif
+  return std::max(lo, std::min(hi, x));
 }
-inline double DbToGain(double db) { return std::pow(10.0, db / 20.0); }
+
+inline double DbToGain(double db)
+{
+  return std::pow(10.0, db / 20.0);
+}
+
 inline double SmoothStep(double current, double target, double coeff)
 {
   return current + coeff * (target - current);
 }
 
-// The ALL position is the selector's neutral/default position. Its artwork
-// therefore remains at the PNG's original diagonal pointer angle.
-class RYDMFrequencyKnob final : public IBKnobRotaterControl
+// A bitmap knob with an explicitly bounded hit/draw rectangle. The original
+// 2048px artwork is retained, but the control bounds are always the UI-sized
+// rectangle supplied by the layout (never the source bitmap's pixel size).
+class RYDMBitmapKnob final : public IKnobControlBase, public IBitmapBase
 {
 public:
-  using IBKnobRotaterControl::IBKnobRotaterControl;
+  RYDMBitmapKnob(const IRECT& bounds, const IBitmap& bitmap, int paramIdx,
+                 bool frequencySelector = false)
+  : IKnobControlBase(bounds, paramIdx)
+  , IBitmapBase(bitmap)
+  , mFrequencySelector(frequencySelector)
+  {}
+
   void Draw(IGraphics& g) override
   {
-    static constexpr double angles[4] = {-130.0, -43.0, 43.0, 0.0};
-    const int index = static_cast<int>(Clamp(std::round(GetValue() * 3.0), 0.0, 3.0));
-    IBlend blend = GetBlend();
-    const IRECT& r = GetRECT();
-    g.DrawRotatedBitmap(mBitmap, r.MW(), r.MH(), angles[index], &blend);
-  }
-};
+    double angle = -135.0 + GetValue() * 270.0;
+    if (mFrequencySelector)
+    {
+      static constexpr double angles[4] = {-130.0, -43.0, 43.0, 0.0};
+      const int index = static_cast<int>(Clamp(std::round(GetValue() * 3.0), 0.0, 3.0));
+      angle = angles[index];
+    }
 
-} // namespace
+    IBlend blend = GetBlend();
+    g.DrawRotatedBitmap(mBitmap, mRECT.MW(), mRECT.MH(), angle, &blend);
+  }
+
+  void OnRescale() override
+  {
+    mBitmap = GetUI()->GetScaledBitmap(mBitmap);
+  }
+
+private:
+  bool mFrequencySelector = false;
+};
+}
 
 RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
 {
-  RYDMLog("PLUGIN_CONSTRUCTOR: entered");
-  GetParam(kBounce)->InitDouble("Bounce", 0.0, -100.0, 100.0, 0.1, "%");
+  // Five visible controls, with three compact enum sub-options.
   GetParam(kSauce)->InitDouble("Sauce", 0.0, -12.0, 12.0, 0.1, "dB");
-  GetParam(kFrequency)->InitDouble("Frequency", 3.0, 0.0, 3.0, 1.0, "");
-  GetParam(kMix)->InitDouble("Mix", 100.0, 0.0, 100.0, 0.1, "%");
-  GetParam(kVolume)->InitDouble("Volume", 0.0, -18.0, 18.0, 0.01, "dB");
+  GetParam(kSauceShape)->InitEnum("Sauce Shape", 1, {"Sharp", "Medium", "Slow"});
+  GetParam(kBounce)->InitDouble("Bounce", 0.0, -100.0, 100.0, 0.1, "%");
+  GetParam(kBounceShape)->InitEnum("Bounce Shape", 1, {"Sharp", "Medium", "Slow"});
+  GetParam(kTailShape)->InitEnum("Tail Shape", 0, {"Linear", "Down Curve", "Up Curve"});
+  GetParam(kSaturation)->InitPercentage("Saturation", 0.0, 0.0, 100.0);
+  GetParam(kFrequency)->InitEnum("Frequency", 3, {"Low", "Mid", "High", "All"});
 
-  mSmooth[kBounce] = 0.0;
   mSmooth[kSauce] = 0.0;
+  mSmooth[kSauceShape] = 1.0;
+  mSmooth[kBounce] = 0.0;
+  mSmooth[kBounceShape] = 1.0;
+  mSmooth[kTailShape] = 0.0;
+  mSmooth[kSaturation] = 0.0;
   mSmooth[kFrequency] = 3.0;
-  mSmooth[kMix] = 100.0;
-  mSmooth[kVolume] = 0.0;
-  RYDMLog("PLUGIN_CONSTRUCTOR: parameters initialized");
 
 #if IPLUG_EDITOR
   mMakeGraphicsFunc = [&]() {
-    RYDMLog("EDITOR_CREATE: MakeGraphics callback entered");
-    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS, GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
+    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS,
+                        GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
   };
+
   mLayoutFunc = [&](IGraphics* g) {
-    RYDMLog("EDITOR_LAYOUT: layout callback entered");
     g->AttachCornerResizer(EUIResizerMode::Scale, false);
     g->EnableTooltips(true);
+    g->EnableMouseOver(true);
 
-    // Both supplied artworks are compiled into the VST3 resource table.
-    // background.jpg is deliberately loaded as JPEG: the repository file
-    // named background.png is JPEG-encoded, despite its filename.
+    // AttachBackground is a dedicated background layer: it cannot cover or
+    // intercept any knob's mouse events.
     const IBitmap background = g->LoadBitmap(RYDM_BACKGROUND);
     const IBitmap knob = g->LoadBitmap(RYDM_KNOB);
     if (background.IsValid())
-      g->AttachControl(new IBitmapControl(IRECT(0.f, 0.f, 770.f, 1000.f), background));
+      g->AttachBackground(background);
     else
       g->AttachPanelBackground(IColor(255, 8, 10, 15));
 
-    const IColor label(235, 232, 237, 242);
-    const IColor amber(220, 238, 166, 91);
-    const IColor shadow(70, 0, 0, 0);
-    const IText labelStyle(15.f, label, "Arial", EAlign::Center, EVAlign::Middle);
+    if (!knob.IsValid())
+      return;
 
-    struct KnobSlot { float cx; float cy; int param; const char* title; const char* hint; };
-    const KnobSlot slots[] = {
-      { 145.f, 650.f, kBounce, "BOUNCE", "TAIL LENGTH  /  -100  TO  +100" },
-      { 385.f, 650.f, kSauce, "SAUCE", "TRANSIENT SOFT  /  HARD" },
-      { 625.f, 650.f, kFrequency, "FREQUENCY", "LOW  /  MID  /  HIGH  /  ALL" },
-      { 265.f, 855.f, kMix, "MIX", "DRY  /  WET" },
-      { 505.f, 855.f, kVolume, "VOLUME", "OUTPUT LEVEL" }
+    const IColor labelColor(242, 232, 237, 242);
+    const IText labelStyle(12.f, labelColor, "Arial", EAlign::Center, EVAlign::Middle);
+
+    struct KnobSlot
+    {
+      float cx;
+      int param;
+      const char* title;
+      bool frequency;
+      const char* tooltip;
     };
 
-    if (knob.IsValid())
+    // Five compact, independent controls across one balanced row.
+    // 58px is 9.1% of the 640px canvas width (previously 14.5%).
+    const KnobSlot slots[] = {
+      { 72.f,  kSauce,      "SAUCE",      false, "Transient level / attack" },
+      { 196.f, kBounce,     "BOUNCE",     false, "Tail length / release" },
+      { 320.f, kTailShape,  "TAIL",       false, "Release contour" },
+      { 444.f, kSaturation, "SATURATION", false, "Harmonic saturation" },
+      { 568.f, kFrequency,  "FREQUENCY",  true,  "LOW / MID / HIGH / ALL" }
+    };
+
+    constexpr float knobSize = 58.f;
+    constexpr float knobCenterY = 624.f;
+
+    for (const auto& slot : slots)
     {
-      for (const auto& slot : slots)
-      {
-        const float diameter = 112.f;
-        const IRECT knobBounds(slot.cx - diameter * 0.5f, slot.cy - diameter * 0.5f,
-                               slot.cx + diameter * 0.5f, slot.cy + diameter * 0.5f);
-        // Soft contact shadow, layered behind the real user-supplied knob art.
-        g->AttachControl(new ILambdaControl(
-          IRECT(knobBounds.L - 13.f, knobBounds.T - 13.f, knobBounds.R + 13.f, knobBounds.B + 13.f),
-          [shadow](ILambdaControl*, IGraphics& ctx, IRECT& r) {
-            const float cx = r.MW(), cy = r.MH() + 3.f;
-            ctx.FillCircle(IColor(18, 0, 0, 0), cx, cy, r.W() * 0.49f);
-            ctx.FillCircle(IColor(32, 0, 0, 0), cx, cy, r.W() * 0.43f);
-            ctx.FillCircle(shadow, cx, cy, r.W() * 0.36f);
-          }, 1000, false));
-        // The PNG itself is the zero-angle reference. Bipolar controls are
-        // initialized at their midpoint, so the diagonal pointer is preserved.
-        if (slot.param == kFrequency)
-          g->AttachControl(new RYDMFrequencyKnob(knobBounds, knob, slot.param));
-        else
-          g->AttachControl(new IBKnobRotaterControl(knobBounds, knob, slot.param));
-        g->AttachControl(new ITextControl(
-          IRECT(slot.cx - 104.f, knobBounds.B + 5.f, slot.cx + 104.f, knobBounds.B + 31.f),
-          slot.title, labelStyle));
-        g->AttachControl(new ITextControl(
-          IRECT(slot.cx - 112.f, knobBounds.B + 30.f, slot.cx + 112.f, knobBounds.B + 52.f),
-          slot.hint, IText(9.f, amber, "Arial", EAlign::Center, EVAlign::Middle)));
-      }
+      const IRECT bounds(slot.cx - knobSize * 0.5f,
+                         knobCenterY - knobSize * 0.5f,
+                         slot.cx + knobSize * 0.5f,
+                         knobCenterY + knobSize * 0.5f);
+
+      auto* control = new RYDMBitmapKnob(bounds, knob, slot.param, slot.frequency);
+      control->SetTooltip(slot.tooltip);
+      g->AttachControl(control);
+
+      g->AttachControl(new ITextControl(
+        IRECT(slot.cx - 58.f, bounds.B + 5.f, slot.cx + 58.f, bounds.B + 28.f),
+        slot.title, labelStyle));
     }
-    else
-    {
-      RYDMLog("EDITOR_LAYOUT: knob bitmap resource could not be loaded");
-    }
-    RYDMLog("EDITOR_LAYOUT: five artwork-based bitmap controls attached");
+
+    const IVStyle optionStyle = DEFAULT_STYLE
+      .WithColor(kFG, IColor(245, 236, 240, 245))
+      .WithColor(kBG, IColor(190, 18, 23, 31))
+      .WithColor(kFR, IColor(170, 205, 145, 91))
+      .WithDrawFrame(false)
+      .WithValueText(IText(9.f, IColor(245, 236, 240, 245), "Arial", EAlign::Center, EVAlign::Middle));
+
+    // Compact segmented selectors remain directly on the faceplate; no
+    // parameter-browser interaction is required for these sub-options.
+    g->AttachControl(new IVTabSwitchControl(
+      IRECT(16.f, 697.f, 128.f, 724.f), kSauceShape,
+      {"SHARP", "MED", "SLOW"}, "", optionStyle,
+      EVShape::EndsRounded, EDirection::Horizontal));
+
+    g->AttachControl(new IVTabSwitchControl(
+      IRECT(140.f, 697.f, 252.f, 724.f), kBounceShape,
+      {"SHARP", "MED", "SLOW"}, "", optionStyle,
+      EVShape::EndsRounded, EDirection::Horizontal));
+
+    g->AttachControl(new IVTabSwitchControl(
+      IRECT(264.f, 697.f, 376.f, 724.f), kTailShape,
+      {"LINEAR", "DOWN", "UP"}, "", optionStyle,
+      EVShape::EndsRounded, EDirection::Horizontal));
   };
 #endif
 }
@@ -186,12 +176,17 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
 {
   const int nChans = std::min(NOutChansConnected(), 2);
   const double sr = GetSampleRate();
-  if (sr <= 0.0 || nChans <= 0) return;
+  if (sr <= 0.0 || nChans <= 0)
+    return;
 
   const double targets[kNumParams] = {
-    GetParam(kBounce)->Value(), GetParam(kSauce)->Value(),
-    GetParam(kFrequency)->Value(), GetParam(kMix)->Value(),
-    GetParam(kVolume)->Value()
+    GetParam(kSauce)->Value(),
+    GetParam(kSauceShape)->Value(),
+    GetParam(kBounce)->Value(),
+    GetParam(kBounceShape)->Value(),
+    GetParam(kTailShape)->Value(),
+    GetParam(kSaturation)->Value(),
+    GetParam(kFrequency)->Value()
   };
 
   const double paramCoeff = 1.0 - std::exp(-1.0 / (0.012 * sr));
@@ -199,26 +194,37 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const double fastRelease = 1.0 - std::exp(-1.0 / (0.025 * sr));
   const double slowAttack = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double slowRelease = 1.0 - std::exp(-1.0 / (0.120 * sr));
-  const double tailGainCoeff = 1.0 - std::exp(-1.0 / (0.008 * sr));
   const double limiterRelease = 1.0 - std::exp(-1.0 / (0.080 * sr));
   const double ceiling = DbToGain(-1.0);
 
-  double dry[2] = { 0.0, 0.0 };
-  double wet[2] = { 0.0, 0.0 };
+  double dry[2] = {0.0, 0.0};
+  double shaped[2] = {0.0, 0.0};
+  double delayedDry[2] = {0.0, 0.0};
+  double delayedWet[2] = {0.0, 0.0};
+  double limited[2] = {0.0, 0.0};
 
   for (int s = 0; s < nFrames; ++s)
   {
     for (int p = 0; p < kNumParams; ++p)
       mSmooth[p] = SmoothStep(mSmooth[p], targets[p], paramCoeff);
 
-    const double bounce = Clamp((mSmooth[kBounce] + 100.0) / 200.0, 0.0, 1.0);
-    const double sauceGain = DbToGain(mSmooth[kSauce]);
+    const double sauceDb = mSmooth[kSauce];
+    const double sauceGain = DbToGain(sauceDb);
+    const int sauceShape = static_cast<int>(Clamp(std::round(mSmooth[kSauceShape]), 0.0, 2.0));
+    const double bounce = mSmooth[kBounce];
+    const int bounceShape = static_cast<int>(Clamp(std::round(mSmooth[kBounceShape]), 0.0, 2.0));
+    const int tailShape = static_cast<int>(Clamp(std::round(mSmooth[kTailShape]), 0.0, 2.0));
+    const double saturation = Clamp(mSmooth[kSaturation] / 100.0, 0.0, 1.0);
+    const double saturationDrive = 1.0 + 9.0 * saturation;
     const int frequency = static_cast<int>(Clamp(std::round(mSmooth[kFrequency]), 0.0, 3.0));
-    const double outputGain = DbToGain(mSmooth[kVolume]);
-    const double mix = mSmooth[kMix] / 100.0;
 
-    // Shared peak detector keeps the stereo image stable when only one side
-    // contains a strong transient.
+    // Sauce Shape sets how quickly the transient gain envelope follows a
+    // detected attack and how gently it returns to unity.
+    static constexpr double attackTimes[3] = {0.00035, 0.0020, 0.0080};
+    static constexpr double releaseTimes[3] = {0.018, 0.055, 0.140};
+    const double sauceAttackCoeff = 1.0 - std::exp(-1.0 / (attackTimes[sauceShape] * sr));
+    const double sauceReleaseCoeff = 1.0 - std::exp(-1.0 / (releaseTimes[sauceShape] * sr));
+
     double linkedMagnitude = 0.0;
     for (int c = 0; c < nChans; ++c)
     {
@@ -226,93 +232,96 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       linkedMagnitude = std::max(linkedMagnitude, std::abs(dry[c]));
     }
 
-    const double fastCoeff = linkedMagnitude > mFastEnv[0] ? fastAttack : fastRelease;
-    const double slowCoeff = linkedMagnitude > mSlowEnv[0] ? slowAttack : slowRelease;
-    mFastEnv[0] += fastCoeff * (linkedMagnitude - mFastEnv[0]);
-    mSlowEnv[0] += slowCoeff * (linkedMagnitude - mSlowEnv[0]);
+    const double fastCoeff = linkedMagnitude > mFastEnv ? fastAttack : fastRelease;
+    const double slowCoeff = linkedMagnitude > mSlowEnv ? slowAttack : slowRelease;
+    mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
+    mSlowEnv += slowCoeff * (linkedMagnitude - mSlowEnv);
 
-    // GROOVE changes only the detector threshold. The differential envelope
-    // rejects steady-state material and detects a fast rise above its reference.
-    const double relativeRise = (mFastEnv[0] - mSlowEnv[0]) /
-      std::max(mSlowEnv[0], 1.0e-7);
-    const double riseThreshold = 0.44;
-    const double transientMask = Clamp((relativeRise - riseThreshold) / 0.90, 0.0, 1.0);
-    const bool transientNow = transientMask > 0.20 && mFastEnv[0] > 1.0e-5;
+    const double relativeRise = (mFastEnv - mSlowEnv) / std::max(mSlowEnv, 1.0e-7);
+    const double transientMask = Clamp((relativeRise - 0.44) / 0.90, 0.0, 1.0);
+    const bool transientOn = transientMask > 0.22 && mFastEnv > 1.0e-5;
+    const bool newTransient = transientOn && mTransientArmed &&
+                              mSamplesSinceTransient >= 0.002 * sr;
 
-    // Trigger tail tracking once per detected onset, not on every sample of
-    // the attack plateau.
-    if (transientNow && !mWasTransient)
+    if (newTransient)
     {
-      mPeakSinceTransient[0] = std::max(mFastEnv[0], mSlowEnv[0]);
-      mTailActive[0] = false;
-      mTailAgeSamples[0] = 0.0;
-      mTailGain[0] = 1.0;
+      mPeakSinceTransient = std::max(mFastEnv, mSlowEnv);
+      mTailActive = false;
+      mTailAgeSamples = 0.0;
+      mTailGain = 1.0;
+      mTransientArmed = false;
+      mSamplesSinceTransient = 0.0;
     }
-    mWasTransient = transientNow;
-
-    if (mPeakSinceTransient[0] > 1.0e-5)
+    else
     {
-      mPeakSinceTransient[0] = std::max(mPeakSinceTransient[0], mSlowEnv[0]);
-      if (!mTailActive[0] && mSlowEnv[0] < mPeakSinceTransient[0] * 0.78)
-        mTailActive[0] = true;
+      mSamplesSinceTransient += 1.0;
     }
 
+    // Hysteresis prevents small oscillations in the detector mask from
+    // repeatedly restarting a note's release. A fresh onset must re-arm it.
+    if (!transientOn && transientMask < 0.045)
+      mTransientArmed = true;
+
+    if (mPeakSinceTransient > 1.0e-5)
+    {
+      mPeakSinceTransient = std::max(mPeakSinceTransient, mSlowEnv);
+      if (!mTailActive && mSlowEnv < mPeakSinceTransient * 0.78)
+        mTailActive = true;
+    }
 
     double tailMask = 0.0;
     double tailGainTarget = 1.0;
-    if (mTailActive[0] && mPeakSinceTransient[0] > 1.0e-5)
+    if (mTailActive && mPeakSinceTransient > 1.0e-5)
     {
-      mTailAgeSamples[0] += 1.0;
-      const double tailStart = mPeakSinceTransient[0] * 0.78;
-      const double tailSpan = std::max(mPeakSinceTransient[0] * 0.62, 1.0e-7);
-      const double t = Clamp((tailStart - mSlowEnv[0]) / tailSpan, 0.0, 1.0);
-      tailMask = t * t * (3.0 - 2.0 * t); // smoothstep: no abrupt region boundary
+      mTailAgeSamples += 1.0;
+      const double tailStart = mPeakSinceTransient * 0.78;
+      const double tailSpan = std::max(mPeakSinceTransient * 0.62, 1.0e-7);
+      const double progress = Clamp((tailStart - mSlowEnv) / tailSpan, 0.0, 1.0);
+      tailMask = progress * progress * (3.0 - 2.0 * progress);
 
-      const double requestedGain = RYDMTailCurve::Gain(mTailAgeSamples[0], sr, mSmooth[kBounce]);
-      // Enforce a one-way envelope: no rebound within the same detected note.
-      tailGainTarget = std::min(mTailGain[0], requestedGain);
-      if (mSlowEnv[0] < 1.0e-6)
+      const double requestedGain = RYDMTailCurve::Gain(
+        mTailAgeSamples, sr, bounce, bounceShape, tailShape);
+      tailGainTarget = std::min(mTailGain, requestedGain);
+
+      if (mSlowEnv < 1.0e-6)
       {
-        mTailActive[0] = false;
-        mPeakSinceTransient[0] = 0.0;
+        mTailActive = false;
+        mPeakSinceTransient = 0.0;
       }
     }
-    mTailGain[0] += tailGainCoeff * (tailGainTarget - mTailGain[0]);
+    mTailGain += (1.0 - std::exp(-1.0 / (0.008 * sr))) *
+                 (tailGainTarget - mTailGain);
 
-    // SAUCE shapes the detected attack. BOUNCE changes only the tail.
-    const double attackWeight = transientMask;
-    const double decayWeight = tailMask * (1.0 - attackWeight);
-    const double bodyWeight = std::max(0.0, 1.0 - attackWeight - decayWeight);
+    // Smooth Sauce's attack weighting independently of the audio samples.
+    const double attackCoeff = transientMask > mAttackWeight
+      ? sauceAttackCoeff : sauceReleaseCoeff;
+    mAttackWeight += attackCoeff * (transientMask - mAttackWeight);
+
+    // SAUCE affects only the transient; BOUNCE and TAIL affect only release.
+    const double attackGain = 1.0 + mAttackWeight * (sauceGain - 1.0);
+    const double decayWeight = tailMask * (1.0 - mAttackWeight);
+    const double tailGain = 1.0 + decayWeight * (mTailGain - 1.0);
 
     for (int c = 0; c < nChans; ++c)
     {
       const double x = dry[c];
       double low = 0.0, mid = 0.0, high = 0.0;
       mBandSplit[c].Process(x, sr, low, mid, high);
-      const double shape = attackWeight * sauceGain + bodyWeight + decayWeight * mTailGain[0];
-      const double shapedLow = (frequency == 0 || frequency == 3) ? low * shape : low;
-      const double shapedMid = (frequency == 1 || frequency == 3) ? mid * shape : mid;
-      const double shapedHigh = (frequency == 2 || frequency == 3) ? high * shape : high;
-      wet[c] = shapedLow + shapedMid + shapedHigh;
+
+      const double lowGain = (frequency == 0 || frequency == 3) ? attackGain * tailGain : 1.0;
+      const double midGain = (frequency == 1 || frequency == 3) ? attackGain * tailGain : 1.0;
+      const double highGain = (frequency == 2 || frequency == 3) ? attackGain * tailGain : 1.0;
+      shaped[c] = low * lowGain + mid * midGain + high * highGain;
     }
 
-    // Keep the established eight-sample aligned wet/dry path; nonlinear
-    // saturation is no longer part of this five-control product.
-    double delayedDry[2] = {0.0, 0.0};
-    double delayedWet[2] = {0.0, 0.0};
-    mOversampler.ProcessFrame(dry, wet, nChans, 1.0, false, delayedDry, delayedWet);
+    // Oversampled saturation is only enabled when the Saturation control is
+    // above zero. The aligned bypass retains identical latency when disabled.
+    mOversampler.ProcessFrame(dry, shaped, nChans, saturationDrive,
+                              saturation > 1.0e-5, delayedDry, delayedWet);
 
-    // MIX and VOLUME are applied after the aligned paths. The linked limiter
-    // then adds 8 samples of lookahead and protects both channels together.
-    double limiterInput[2] = {0.0, 0.0};
-    double limitedOutput[2] = {0.0, 0.0};
+    mLimiter.ProcessFrame(delayedWet, nChans, ceiling, limiterRelease, limited);
     for (int c = 0; c < nChans; ++c)
-      limiterInput[c] = (delayedDry[c] * (1.0 - mix) +
-                         delayedWet[c] * mix) * outputGain;
-
-    mLimiter.ProcessFrame(limiterInput, nChans, ceiling, limiterRelease, limitedOutput);
-    for (int c = 0; c < nChans; ++c)
-      outputs[c][s] = static_cast<sample>(limitedOutput[c]);
+      outputs[c][s] = static_cast<sample>(limited[c]);
   }
 }
 #endif
