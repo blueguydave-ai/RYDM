@@ -6,11 +6,9 @@ enum EParams
 {
   kBounce = 0,
   kSauce,
-  kChilli,
-  kGroove,
-  kJuice,
-  kLevel,
+  kFrequency,
   kMix,
+  kVolume,
   kNumParams
 };
 
@@ -36,7 +34,8 @@ private:
   double mTailGain[2] {1.0, 1.0};
 
   // Parameter smoothing state, in EParams order.
-  double mSmooth[kNumParams] {50.0, 0.0, 0.0, 50.0, 0.0, 0.0, 100.0};
+  double mSmooth[kNumParams] {0.0, 0.0, 3.0, 100.0, 0.0};
+  RYDMThreeBandSplitter mBandSplit[2];
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
 };
