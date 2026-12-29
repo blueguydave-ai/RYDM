@@ -55,8 +55,22 @@ public:
                  int bounceShape, double tail, int tailShape)
   {
     const double sr = std::max(8000.0, sampleRate);
-    const double fastCoeff = linkedMagnitude > mFastEnv ? OnePole(0.0005, sr) : OnePole(0.025, sr);
-    const double slowCoeff = linkedMagnitude > mSlowEnv ? OnePole(0.008, sr) : OnePole(0.120, sr);
+    if (sr != mSampleRate) {
+      mSampleRate = sr;
+      mFastAttack = OnePole(0.0005, sr);
+      mFastRelease = OnePole(0.025, sr);
+      mSlowAttack = OnePole(0.008, sr);
+      mSlowRelease = OnePole(0.120, sr);
+      mTailSlew = OnePole(0.008, sr);
+      static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
+      static constexpr double releaseTimes[3]={0.018,0.055,0.140};
+      for(int i=0;i<3;++i) {
+        mSauceAttack[i]=OnePole(attackTimes[i],sr);
+        mSauceRelease[i]=OnePole(releaseTimes[i],sr);
+      }
+    }
+    const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
+    const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
     mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
     mSlowEnv += slowCoeff * (linkedMagnitude - mSlowEnv);
 
@@ -105,14 +119,11 @@ public:
       }
     }
 
-    const double gainSlew = OnePole(0.008, sr);
-    mTailGain += gainSlew * (mTailGainTarget - mTailGain);
+    mTailGain += mTailSlew * (mTailGainTarget - mTailGain);
     // A new transient may smoothly restore the release state; ordinary release
     // remains monotonic and cannot rise again within the same detected note.
-    const double attackTimes[3] = {0.00035, 0.0020, 0.0080};
-    const double releaseTimes[3] = {0.018, 0.055, 0.140};
     const int shape = static_cast<int>(Clamp(sauceShape, 0, 2));
-    const double attackCoeff = OnePole(transientMask > mAttackWeight ? attackTimes[shape] : releaseTimes[shape], sr);
+    const double attackCoeff = transientMask > mAttackWeight ? mSauceAttack[shape] : mSauceRelease[shape];
     mAttackWeight += attackCoeff * (transientMask - mAttackWeight);
 
     const double attackGain = std::pow(10.0, sauceDb / 20.0);
@@ -134,6 +145,10 @@ private:
   double mFastEnv = 0.0, mSlowEnv = 0.0, mPeak = 0.0;
   double mTailAge = 0.0, mTailGain = 1.0, mTailGainTarget = 1.0;
   double mAttackWeight = 0.0, mSamplesSinceTransient = 1.0e9;
+  double mSampleRate = 0.0;
+  double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
+  double mTailSlew = 0.0;
+  std::array<double,3> mSauceAttack{}, mSauceRelease{};
   bool mTailActive = false, mArmed = true;
 };
 
@@ -144,16 +159,20 @@ public:
   void Process(double input, double sampleRate, double& low, double& mid, double& high)
   {
     const double sr = std::max(sampleRate, 8000.0);
-    const double lowA = OnePole(1.0 / (2.0 * 3.14159265358979323846 * 250.0), sr);
-    const double highA = OnePole(1.0 / (2.0 * 3.14159265358979323846 * 4000.0), sr);
-    mLow += lowA * (input - mLow);
-    mWide += highA * (input - mWide);
+    if(sr!=mSampleRate) {
+      mSampleRate=sr;
+      mLowA=1.0-std::exp(-2.0*3.14159265358979323846*250.0/sr);
+      mHighA=1.0-std::exp(-2.0*3.14159265358979323846*4000.0/sr);
+    }
+    mLow += mLowA * (input - mLow);
+    mWide += mHighA * (input - mWide);
     low = mLow;
     mid = mWide - mLow;
     high = input - mWide;
   }
 private:
   double mLow = 0.0, mWide = 0.0;
+  double mSampleRate = 0.0, mLowA = 0.0, mHighA = 0.0;
 };
 } // namespace rydm
 
@@ -164,13 +183,11 @@ class RYDMChilliOversampler
 {
 public:
   static constexpr int kLatencySamples = 8;
-  void ProcessFrame(const double* dryIn, const double* wetIn, int channels,
-                   double drive, bool enabled, double* dryOut, double* wetOut)
+  void ProcessFrame(const double* wetIn, int channels,
+                   double drive, bool enabled, double* wetOut)
   {
     const double normalizer = std::max(std::tanh(std::max(1.0, drive)), 1.0e-9);
     for (int c=0;c<channels;++c) {
-      dryOut[c]=mDry[c][mPos];
-      mDry[c][mPos]=dryIn[c];
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
         mWet[c][mPos]=wetIn[c];
@@ -190,7 +207,6 @@ public:
     mPos=(mPos+1)%kLatencySamples;
   }
 private:
-  std::array<std::array<double,kLatencySamples>,2> mDry{};
   std::array<std::array<double,kLatencySamples>,2> mWet{};
   std::array<double,2> mPrevious{};
   int mPos=0;

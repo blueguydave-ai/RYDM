@@ -186,7 +186,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const double ceiling=DbToGain(-1.0);
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
 
-  double dry[2]={},wet[2]={},delayedDry[2]={},delayedWet[2]={},limited[2]={};
+  double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
   for(int s=0;s<nFrames;++s) {
     for(int p=0;p<kNumParams;++p) mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
@@ -232,8 +232,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       wet[c]=low+mid+high;
     }
 
-    mOversampler.ProcessFrame(dry,wet,nChans,drive,saturation>1.0e-5,
-                              delayedDry,delayedWet);
+    mOversampler.ProcessFrame(wet,nChans,drive,saturation>1.0e-5,delayedWet);
     mLimiter.ProcessFrame(delayedWet,nChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
   }
