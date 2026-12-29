@@ -146,10 +146,10 @@ RYDM::RYDM(const InstanceInfo& info)
     const char* controlNames[3]={"SAUCE","BOUNCE","TAIL"};
     for(int b=0;b<3;++b) {
       const float x=centers[b];
-      g->AttachControl(new ITextControl(IRECT(x-70.f,516.f,x+70.f,536.f),bandNames[b],label),kNoTag,"full");
+      g->AttachControl(new ITextControl(IRECT(x-70.f,500.f,x+70.f,520.f),bandNames[b],label),kNoTag,"full");
       for(int k=0;k<3;++k) {
         const int p=starts[b]+k*2;
-        const float cy=568.f+static_cast<float>(k)*88.f;
+        const float cy=566.f+static_cast<float>(k)*88.f;
         const IRECT r(x-23.f,cy-23.f,x+23.f,cy+23.f);
         if(knob.IsValid()) {
           auto* c=new RYDMBitmapKnob(r,knob,p,false);
@@ -159,7 +159,7 @@ RYDM::RYDM(const InstanceInfo& info)
           auto* c=new IVKnobControl(r,p,controlNames[k],DEFAULT_STYLE,true,false);
           g->AttachControl(c,kNoTag,"full");
         }
-        g->AttachControl(new ITextControl(IRECT(x-58.f,r.B+1.f,x+58.f,r.B+16.f),controlNames[k],label),kNoTag,"full");
+        g->AttachControl(new ITextControl(IRECT(x-58.f,cy-39.f,x+58.f,cy-26.f),controlNames[k],label),kNoTag,"full");
         g->AttachControl(new IVTabSwitchControl(
           IRECT(x-62.f,cy+27.f,x+62.f,cy+48.f),p+1,{"SHARP","MED","SLOW"},"",
           optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"full");
@@ -221,8 +221,9 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         tail=mSmooth[kTail];tailShape=static_cast<int>(std::round(mSmooth[kTailShape]));
       }
       const bool selected=fullTrack || frequency==3 || frequency==b;
-      if(selected)
-        gains[b]=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape);
+      const double bandGain=mBandDynamics[b].Process(
+        1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape);
+      gains[b]=selected?bandGain:1.0;
     }
     for(int c=0;c<nChans;++c) {
       const double low=(c==0?bandL[0]:bandR[0])*gains[0];

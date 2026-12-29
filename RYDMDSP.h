@@ -174,6 +174,7 @@ public:
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
         mWet[c][mPos]=wetIn[c];
+        mPrevious[c]=wetIn[c];
       } else {
         const double previous=mPrevious[c];
         double sum=0.0;
