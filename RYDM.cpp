@@ -87,8 +87,7 @@ public:
     const IRECT& r = GetRECT();
     g.DrawRotatedBitmap(mBitmap, r.MW(), r.MH(), angles[index], &blend);
   }
-}
-}
+};
 
 RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
