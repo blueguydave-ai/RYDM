@@ -96,9 +96,15 @@ RYDM::RYDM(const InstanceInfo& info)
       .WithValueText(IText(9.f,textColor,"Arial",EAlign::Center,EVAlign::Middle));
 
     // Mode is available on the faceplate and in the host parameter list.
-    g->AttachControl(new IVTabSwitchControl(
-      IRECT(188.f,510.f,452.f,540.f),kMode,
-      {"INDIVIDUAL","FULL TRACK"},"",optionStyle,EVShape::EndsRounded,EDirection::Horizontal));
+    auto* modeSwitch=new IVTabSwitchControl(
+      IRECT(188.f,470.f,452.f,500.f),kMode,
+      {"INDIVIDUAL","FULL TRACK"},"",optionStyle,EVShape::EndsRounded,EDirection::Horizontal);
+    g->AttachControl(modeSwitch);
+    modeSwitch->SetActionFunction([g](IControl* caller) {
+      const bool full=caller->GetValue()>0.5;
+      g->ForControlInGroup("individual",[full](IControl* c){ c->Hide(full); });
+      g->ForControlInGroup("full",[full](IControl* c){ c->Hide(!full); });
+    });
 
     struct Slot { float x; int param; const char* name; bool frequency; const char* tip; };
     const Slot individual[]={
@@ -124,13 +130,13 @@ RYDM::RYDM(const InstanceInfo& info)
     }
     g->AttachControl(new IVTabSwitchControl(
       IRECT(16.f,697.f,128.f,724.f),kSauceShape,{"SHARP","MED","SLOW"},"",
-      optionStyle,EVShape::EndsRounded,EDirection::Horizontal));
+      optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"individual");
     g->AttachControl(new IVTabSwitchControl(
       IRECT(140.f,697.f,252.f,724.f),kBounceShape,{"SHARP","MED","SLOW"},"",
-      optionStyle,EVShape::EndsRounded,EDirection::Horizontal));
+      optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"individual");
     g->AttachControl(new IVTabSwitchControl(
       IRECT(264.f,697.f,376.f,724.f),kTailShape,{"SHARP","MED","SLOW"},"",
-      optionStyle,EVShape::EndsRounded,EDirection::Horizontal));
+      optionStyle,EVShape::EndsRounded,EDirection::Horizontal),kNoTag,"individual");
 
     // Full Track's 18 independent controls are exposed as named host parameters.
     // The faceplate mode selector switches the DSP bank; the host's parameter
@@ -205,3 +211,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   }
 }
 #endif
+
+void RYDM::OnParamChange(int paramIdx)
+{
+#if IPLUG_EDITOR
+  if(paramIdx==kMode) {
+    if(auto* g=GetUI()) {
+      const bool full=GetParam(kMode)->Int()>0;
+      g->ForControlInGroup("individual",[full](IControl* c){c->Hide(full);});
+      g->ForControlInGroup("full",[full](IControl* c){c->Hide(!full);});
+    }
+  }
+#endif
+}
