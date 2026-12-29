@@ -91,6 +91,23 @@ private:
   int mDelayPosition = 0;
 };
 
+// Monotonic per-note tail contour. It never rises during one sound;
+// a detected new transient resets its age and therefore its gain to unity.
+class RYDMTailCurve
+{
+public:
+  static double Gain(double ageSamples, double sampleRate, double bounce)
+  {
+    const double amount = std::min(1.0, std::abs(bounce) / 100.0);
+    if (amount < 1.0e-9) return 1.0;
+    const double tau = bounce < 0.0
+      ? 0.055 + 0.295 * (1.0 - amount)
+      : 0.35 + 1.65 * amount;
+    const double elapsed = std::max(0.0, ageSamples) / std::max(1.0, sampleRate);
+    return 1.0 - amount * (1.0 - std::exp(-elapsed / tau));
+  }
+};
+
 // Complementary one-pole crossover. The three bands sum back to the
 // original input sample, so changing the selector does not introduce a
 // crossover gain bump. Cutoffs are fixed at 250 Hz and 4 kHz.
