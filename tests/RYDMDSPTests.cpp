@@ -58,6 +58,25 @@ int main()
   }
 
   {
+    double previous = 1.0;
+    for (int n = 0; n < 48000; ++n)
+    {
+      const double gain = RYDMTailCurve::Gain(static_cast<double>(n), 48000.0, -100.0);
+      Require(gain <= previous + 1.0e-12, "negative BOUNCE tail gain must never rebound within a note");
+      previous = gain;
+    }
+    Require(std::abs(RYDMTailCurve::Gain(24000.0, 48000.0, 0.0) - 1.0) < 1.0e-12,
+            "zero BOUNCE must remain neutral");
+    previous = 1.0;
+    for (int n = 0; n < 48000; ++n)
+    {
+      const double gain = RYDMTailCurve::Gain(static_cast<double>(n), 48000.0, 100.0);
+      Require(gain <= previous + 1.0e-12, "positive BOUNCE tail gain must never rebound within a note");
+      previous = gain;
+    }
+  }
+
+  {
     RYDMLookaheadLimiter limiter;
     double input[2] = {}, output[2] = {};
     for (int n = 0; n <= 8; ++n)
