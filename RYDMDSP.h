@@ -62,7 +62,7 @@ public:
       mSlowAttack = OnePole(0.008, sr);
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
-      mTailMaskSlew = OnePole(0.00075, sr);
+      mTailMaskSlew = OnePole(0.0030, sr);
       static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
       static constexpr double releaseTimes[3]={0.018,0.055,0.140};
       for(int i=0;i<3;++i) {
