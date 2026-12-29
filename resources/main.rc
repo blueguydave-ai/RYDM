@@ -1,7 +1,7 @@
 #include "resource.h"
 #include <windows.h>
 
-// Preserve the original file bytes. The background is JPEG data with a
-// historical .png filename in the repository; expose it as a JPEG resource.
-RYDM_BACKGROUND JPEG "../background.png"
+// background.png contains JPEG bytes; expose the resource with the .jpg
+// extension/type expected by IGraphics::LoadBitmap.
+RYDM_BACKGROUND JPG "../background.png"
 RYDM_KNOB PNG "../knob.png"
