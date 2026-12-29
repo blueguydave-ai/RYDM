@@ -8,7 +8,7 @@ enum EParams
   kSauceShape,
   kBounce,
   kBounceShape,
-  kTailShape,
+  kTail,
   kSaturation,
   kFrequency,
   kNumParams
