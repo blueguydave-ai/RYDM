@@ -43,7 +43,7 @@ jobs:
       - name: Configure VST3 build
         shell: pwsh
         run: |
-                    $iplugPath = (Resolve-Path 'external/iPlug2').Path.Replace('\', '/')
+          $iplugPath = (Resolve-Path 'external/iPlug2').Path.Replace('\', '/')
           cmake -S . -B build -A x64 "-DIPLUG2_DIR=$iplugPath" -DIPLUG_DEPLOY_PLUGINS=OFF
 
       - name: Compile RYDM VST3
