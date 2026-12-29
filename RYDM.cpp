@@ -70,7 +70,7 @@ RYDM::RYDM(const InstanceInfo& info)
     GetParam(p+5)->InitEnum((std::string(bands[b])+" Tail Response").c_str(),1,{"Sharp","Medium","Slow"});
   }
 
-  for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->GetDefault();
+  for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
 #if IPLUG_EDITOR
   mMakeGraphicsFunc=[&]() {
     return MakeGraphics(*this,PLUG_WIDTH,PLUG_HEIGHT,PLUG_FPS,
@@ -99,12 +99,6 @@ RYDM::RYDM(const InstanceInfo& info)
       IRECT(188.f,510.f,452.f,540.f),kMode,
       {"INDIVIDUAL","FULL TRACK"},"",optionStyle,EVShape::EndsRounded,EDirection::Horizontal));
 
-    if(!knob.IsValid()) {
-      // Keep the panel and mode control alive if the supplied knob resource fails.
-      // Host automation/parameter browser remains available for all parameters.
-      return;
-    }
-
     struct Slot { float x; int param; const char* name; bool frequency; const char* tip; };
     const Slot individual[]={
       {72.f,kSauce,"SAUCE",false,"Transient level / attack"},
@@ -116,9 +110,15 @@ RYDM::RYDM(const InstanceInfo& info)
     const float size=58.f, y=624.f;
     for(const auto& s:individual) {
       const IRECT r(s.x-size*.5f,y-size*.5f,s.x+size*.5f,y+size*.5f);
-      auto* c=new RYDMBitmapKnob(r,knob,s.param,s.frequency);
-      c->SetTooltip(s.tip);
-      g->AttachControl(c);
+      if(knob.IsValid()) {
+        auto* c=new RYDMBitmapKnob(r,knob,s.param,s.frequency);
+        c->SetTooltip(s.tip);
+        g->AttachControl(c);
+      } else {
+        auto* c=new IVKnobControl(r,s.param,s.name,DEFAULT_STYLE,true,false);
+        c->SetTooltip(s.tip);
+        g->AttachControl(c);
+      }
       g->AttachControl(new ITextControl(IRECT(s.x-58.f,r.B+5.f,s.x+58.f,r.B+26.f),s.name,label));
     }
     g->AttachControl(new IVTabSwitchControl(

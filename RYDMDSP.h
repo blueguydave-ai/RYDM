@@ -171,8 +171,8 @@ public:
     for (int c=0;c<channels;++c) {
       dryOut[c]=mDry[c][mPos];
       mDry[c][mPos]=dryIn[c];
+      wetOut[c]=mWet[c][mPos];
       if (!enabled) {
-        wetOut[c]=mWet[c][mPos];
         mWet[c][mPos]=wetIn[c];
       } else {
         const double previous=mPrevious[c];
@@ -184,7 +184,6 @@ public:
         }
         mPrevious[c]=wetIn[c];
         mWet[c][mPos]=sum*0.25;
-        wetOut[c]=mWet[c][mPos];
       }
     }
     mPos=(mPos+1)%kLatencySamples;
