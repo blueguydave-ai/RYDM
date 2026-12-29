@@ -72,6 +72,22 @@ inline double SmoothStep(double current, double target, double coeff)
 {
   return current + coeff * (target - current);
 }
+
+// The ALL position is the selector's neutral/default position. Its artwork
+// therefore remains at the PNG's original diagonal pointer angle.
+class RYDMFrequencyKnob final : public IBKnobRotaterControl
+{
+public:
+  using IBKnobRotaterControl::IBKnobRotaterControl;
+  void Draw(IGraphics& g) override
+  {
+    static constexpr double angles[4] = {-130.0, -43.0, 43.0, 0.0};
+    const int index = static_cast<int>(Clamp(std::round(GetValue() * 3.0), 0.0, 3.0));
+    IBlend blend = GetBlend();
+    const IRECT& r = GetRECT();
+    g.DrawRotatedBitmap(mBitmap, r.MW(), r.MH(), angles[index], &blend);
+  }
+}
 }
 
 RYDM::RYDM(const InstanceInfo& info)
@@ -143,7 +159,10 @@ RYDM::RYDM(const InstanceInfo& info)
           }, 1000, false));
         // The PNG itself is the zero-angle reference. Bipolar controls are
         // initialized at their midpoint, so the diagonal pointer is preserved.
-        g->AttachControl(new IBKnobRotaterControl(knobBounds, knob, slot.param));
+        if (slot.param == kFrequency)
+          g->AttachControl(new RYDMFrequencyKnob(knobBounds, knob, slot.param));
+        else
+          g->AttachControl(new IBKnobRotaterControl(knobBounds, knob, slot.param));
         g->AttachControl(new ITextControl(
           IRECT(slot.cx - 104.f, knobBounds.B + 5.f, slot.cx + 104.f, knobBounds.B + 31.f),
           slot.title, labelStyle));
