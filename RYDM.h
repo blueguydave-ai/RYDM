@@ -30,7 +30,6 @@ private:
   double mTailAgeSamples[2] {0.0, 0.0};
   bool mTailActive[2] {false, false};
   bool mWasTransient = false;
-  double mTailEnv[2] {0.0, 0.0};
   double mTailGain[2] {1.0, 1.0};
 
   // Parameter smoothing state, in EParams order.
