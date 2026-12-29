@@ -49,7 +49,16 @@ public:
     }
 
     IBlend blend = GetBlend();
-    g.DrawRotatedBitmap(mBitmap, mRECT.MW(), mRECT.MH(), angle, &blend);
+    // DrawRotatedBitmap uses the source bitmap's native pixel dimensions.
+    // Transform a destination-sized rectangle instead so the 2048px artwork
+    // is fitted to this knob's exact 58px bounds before rotation.
+    g.PathTransformSave();
+    g.PathTransformTranslate(mRECT.MW(), mRECT.MH());
+    g.PathTransformRotate(static_cast<float>(angle));
+    const IRECT fitted(-mRECT.W() * 0.5f, -mRECT.H() * 0.5f,
+                        mRECT.W() * 0.5f, mRECT.H() * 0.5f);
+    g.DrawBitmap(mBitmap, fitted, 0, 0, &blend);
+    g.PathTransformRestore();
   }
 
   void OnRescale() override
