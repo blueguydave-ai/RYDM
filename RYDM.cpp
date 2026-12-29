@@ -78,27 +78,17 @@ RYDM::RYDM(const InstanceInfo& info)
 : Plugin(info, MakeConfig(kNumParams, 1))
 {
   RYDMLog("PLUGIN_CONSTRUCTOR: entered");
-  // BOUNCE is bipolar around 50: shorten/reduce tails below centre,
-  // lengthen/enhance the audible decay above centre.
-  GetParam(kBounce)->InitDouble("Bounce", 50.0, 0.0, 100.0, 0.1, "%");
-  // SAUCE independently changes the detected attack component.
+  GetParam(kBounce)->InitDouble("Bounce", 0.0, -100.0, 100.0, 0.1, "%");
   GetParam(kSauce)->InitDouble("Sauce", 0.0, -12.0, 12.0, 0.1, "dB");
-  // CHILLI adds harmonic saturation. Output protection is separate.
-  GetParam(kChilli)->InitDouble("Chilli", 0.0, 0.0, 100.0, 0.1, "%");
-  // GROOVE sets the minimum envelope rise required to recognize a transient.
-  GetParam(kGroove)->InitDouble("Groove", 50.0, 0.0, 100.0, 0.1, "%");
-  // JUICE independently changes the non-transient body/sustain component.
-  GetParam(kJuice)->InitDouble("Juice", 0.0, -12.0, 12.0, 0.1, "dB");
-  GetParam(kLevel)->InitDouble("Level", 0.0, -18.0, 18.0, 0.01, "dB");
+  GetParam(kFrequency)->InitDouble("Frequency", 3.0, 0.0, 3.0, 1.0, "");
   GetParam(kMix)->InitDouble("Mix", 100.0, 0.0, 100.0, 0.1, "%");
+  GetParam(kVolume)->InitDouble("Volume", 0.0, -18.0, 18.0, 0.01, "dB");
 
-  mSmooth[kBounce] = 50.0;
+  mSmooth[kBounce] = 0.0;
   mSmooth[kSauce] = 0.0;
-  mSmooth[kChilli] = 0.0;
-  mSmooth[kGroove] = 50.0;
-  mSmooth[kJuice] = 0.0;
-  mSmooth[kLevel] = 0.0;
+  mSmooth[kFrequency] = 3.0;
   mSmooth[kMix] = 100.0;
+  mSmooth[kVolume] = 0.0;
   RYDMLog("PLUGIN_CONSTRUCTOR: parameters initialized");
 
 #if IPLUG_EDITOR
@@ -130,9 +120,9 @@ RYDM::RYDM(const InstanceInfo& info)
     const KnobSlot slots[] = {
       { 145.f, 650.f, kBounce, "BOUNCE", "TAIL LENGTH  /  -100  TO  +100" },
       { 385.f, 650.f, kSauce, "SAUCE", "TRANSIENT SOFT  /  HARD" },
-      { 625.f, 650.f, kChilli, "FREQUENCY", "LOW  /  MID  /  HIGH  /  ALL" },
+      { 625.f, 650.f, kFrequency, "FREQUENCY", "LOW  /  MID  /  HIGH  /  ALL" },
       { 265.f, 855.f, kMix, "MIX", "DRY  /  WET" },
-      { 505.f, 855.f, kLevel, "VOLUME", "OUTPUT LEVEL" }
+      { 505.f, 855.f, kVolume, "VOLUME", "OUTPUT LEVEL" }
     };
 
     if (knob.IsValid())
@@ -180,9 +170,8 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
 
   const double targets[kNumParams] = {
     GetParam(kBounce)->Value(), GetParam(kSauce)->Value(),
-    GetParam(kChilli)->Value(), GetParam(kGroove)->Value(),
-    GetParam(kJuice)->Value(), GetParam(kLevel)->Value(),
-    GetParam(kMix)->Value()
+    GetParam(kFrequency)->Value(), GetParam(kMix)->Value(),
+    GetParam(kVolume)->Value()
   };
 
   const double paramCoeff = 1.0 - std::exp(-1.0 / (0.012 * sr));
@@ -203,12 +192,10 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     for (int p = 0; p < kNumParams; ++p)
       mSmooth[p] = SmoothStep(mSmooth[p], targets[p], paramCoeff);
 
-    const double bounce = Clamp(mSmooth[kBounce] / 100.0, 0.0, 1.0);
+    const double bounce = Clamp((mSmooth[kBounce] + 100.0) / 200.0, 0.0, 1.0);
     const double sauceGain = DbToGain(mSmooth[kSauce]);
-    const double chilli = mSmooth[kChilli] / 100.0;
-    const double groove = mSmooth[kGroove] / 100.0;
-    const double juiceGain = DbToGain(mSmooth[kJuice]);
-    const double outputGain = DbToGain(mSmooth[kLevel]);
+    const int frequency = static_cast<int>(Clamp(std::round(mSmooth[kFrequency]), 0.0, 3.0));
+    const double outputGain = DbToGain(mSmooth[kVolume]);
     const double mix = mSmooth[kMix] / 100.0;
 
     // Shared peak detector keeps the stereo image stable when only one side
@@ -229,7 +216,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     // rejects steady-state material and detects a fast rise above its reference.
     const double relativeRise = (mFastEnv[0] - mSlowEnv[0]) /
       std::max(mSlowEnv[0], 1.0e-7);
-    const double riseThreshold = 0.04 + (1.0 - groove) * 0.80;
+    const double riseThreshold = 0.44;
     const double transientMask = Clamp((relativeRise - riseThreshold) / 0.90, 0.0, 1.0);
     const bool transientNow = transientMask > 0.20 && mFastEnv[0] > 1.0e-5;
 
@@ -281,8 +268,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     }
     mTailGain[0] += tailGainCoeff * (tailGainTarget - mTailGain[0]);
 
-    // Complementary weights always sum to one. SAUCE touches the attack
-    // component, JUICE the body, and BOUNCE the detected release/tail only.
+    // SAUCE shapes the detected attack. BOUNCE changes only the tail.
     const double attackWeight = transientMask;
     const double decayWeight = tailMask * (1.0 - attackWeight);
     const double bodyWeight = std::max(0.0, 1.0 - attackWeight - decayWeight);
@@ -290,29 +276,22 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     for (int c = 0; c < nChans; ++c)
     {
       const double x = dry[c];
-      double y = x * (attackWeight * sauceGain +
-                      bodyWeight * juiceGain +
-                      decayWeight * mTailGain[0]);
-
-      // Memoryless, zero-latency normalized soft saturation. Keeping the
-      // nonlinear path latency-free preserves dry/wet phase alignment.
-      // CHILLI at zero is an exact bypass; increasing it adds harmonics.
-      if (chilli > 1.0e-5)
-      {
-        const double drive = 1.0 + 14.0 * chilli;
-        y = std::tanh(drive * y) / std::tanh(drive);
-      }
-      wet[c] = y;
+      double low = 0.0, mid = 0.0, high = 0.0;
+      mBandSplit[c].Process(x, sr, low, mid, high);
+      const double shape = attackWeight * sauceGain + bodyWeight + decayWeight * mTailGain[0];
+      const double shapedLow = (frequency == 0 || frequency == 3) ? low * shape : low;
+      const double shapedMid = (frequency == 1 || frequency == 3) ? mid * shape : mid;
+      const double shapedHigh = (frequency == 2 || frequency == 3) ? high * shape : high;
+      wet[c] = shapedLow + shapedMid + shapedHigh;
     }
 
-    // Oversample CHILLI 4x, low-pass decimate, and delay the dry path by
-    // the same 8 samples. MIX therefore remains phase-aligned at every setting.
+    // Keep the established eight-sample aligned wet/dry path; nonlinear
+    // saturation is no longer part of this five-control product.
     double delayedDry[2] = {0.0, 0.0};
     double delayedWet[2] = {0.0, 0.0};
-    mOversampler.ProcessFrame(dry, wet, nChans, 1.0 + 14.0 * chilli,
-                              chilli > 1.0e-5, delayedDry, delayedWet);
+    mOversampler.ProcessFrame(dry, wet, nChans, 1.0, false, delayedDry, delayedWet);
 
-    // MIX and LEVEL are applied after the aligned paths. The linked limiter
+    // MIX and VOLUME are applied after the aligned paths. The linked limiter
     // then adds 8 samples of lookahead and protects both channels together.
     double limiterInput[2] = {0.0, 0.0};
     double limitedOutput[2] = {0.0, 0.0};
