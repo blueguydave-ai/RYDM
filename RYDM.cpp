@@ -1,13 +1,35 @@
 #include "RYDM.h"
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
-#include "resources/resource.h"
+#include "config.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
 
 namespace
 {
+class RYDMBackgroundControl final : public IControl
+{
+public:
+  RYDMBackgroundControl(const IRECT& bounds, const IBitmap& bitmap)
+  : IControl(bounds), mBitmap(bitmap) {}
+
+  void Draw(IGraphics& g) override
+  {
+    if(mBitmap.IsValid())
+      g.DrawFittedBitmap(mBitmap, mRECT, &GetBlend());
+  }
+
+  void OnRescale() override
+  {
+    if(mBitmap.IsValid())
+      mBitmap = GetUI()->GetScaledBitmap(mBitmap);
+  }
+
+private:
+  IBitmap mBitmap;
+};
+
 inline double ClampValue(double x,double lo,double hi)
 {
   return std::max(lo,std::min(hi,x));
@@ -81,10 +103,19 @@ RYDM::RYDM(const InstanceInfo& info)
     g->AttachCornerResizer(EUIResizerMode::Scale,false);
     g->EnableTooltips(true);
     g->EnableMouseOver(true);
-    const IBitmap background=g->LoadBitmap(RYDM_BACKGROUND);
-    const IBitmap knob=g->LoadBitmap(RYDM_KNOB);
-    if(background.IsValid()) g->AttachControl(new IBitmapControl(g->GetBounds(),background));
-    else g->AttachPanelBackground(IColor(255,12,14,19));
+    // Always establish a visible panel first. DrawFittedBitmap is important:
+    // IBitmapBase::DrawBitmap centres at native pixel dimensions and does not
+    // scale a large faceplate image into the plugin window.
+    g->AttachPanelBackground(IColor(255,18,20,26));
+    const IBitmap background=g->LoadBitmap(RYDM_BACKGROUND_FN);
+    const IBitmap knob=g->LoadBitmap(RYDM_KNOB_FN);
+    if(background.IsValid())
+      g->AttachControl(new RYDMBackgroundControl(g->GetBounds(),background));
+    else {
+      const IText warning(15.f,IColor(255,255,166,80),"Arial",EAlign::Center,EVAlign::Middle);
+      g->AttachControl(new ITextControl(IRECT(20.f,18.f,620.f,48.f),
+        "RYDM BACKGROUND RESOURCE NOT FOUND - CHECK WINDOWS RESOURCE EMBEDDING",warning));
+    }
 
     const IColor textColor(245,236,240,245);
     const IText label(11.f,textColor,"Arial",EAlign::Center,EVAlign::Middle);

@@ -2,7 +2,7 @@
 
 #define PLUG_NAME "RYDM"
 #define PLUG_MFR "waytoojayy"
-#define PLUG_VERSION_HEX 0x00020100
+#define RYDM_BACKGROUND_FN "background.jpg"\n#define RYDM_KNOB_FN "knob.png"\n\n#define PLUG_VERSION_HEX 0x00020100
 #define PLUG_VERSION_STR "2.1.0"
 #define PLUG_UNIQUE_ID 'RyD1'
 #define PLUG_MFR_ID 'W2JY'

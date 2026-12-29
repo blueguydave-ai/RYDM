@@ -1,7 +1,8 @@
+#include "..\\config.h"
 #include "resource.h"
 #include <windows.h>
 
-// background.png contains JPEG bytes; expose the resource with the .jpg
-// extension/type expected by IGraphics::LoadBitmap.
-RYDM_BACKGROUND JPG "../background.png"
-RYDM_KNOB PNG "../knob.png"
+// iPlug2 loads these by the exact filename and matching image extension.
+// The faceplate source is JPEG data (now named .jpg); the rotary artwork is PNG.
+RYDM_BACKGROUND_FN JPG "..\\background.jpg"
+RYDM_KNOB_FN PNG "..\\knob.png"

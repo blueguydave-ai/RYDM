@@ -19,7 +19,7 @@ iplug_add_plugin(${PROJECT_NAME}
     config.h
     resources/resource.h
     resources/main.rc
-    background.png
+    background.jpg
     knob.png
   FORMATS VST3
 )

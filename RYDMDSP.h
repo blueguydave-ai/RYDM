@@ -62,6 +62,7 @@ public:
       mSlowAttack = OnePole(0.008, sr);
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
+      mTailMaskSlew = OnePole(0.00075, sr);
       static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
       static constexpr double releaseTimes[3]={0.018,0.055,0.140};
       for(int i=0;i<3;++i) {
@@ -102,14 +103,14 @@ public:
         mTailActive = true;
     }
 
-    double tailMask = 0.0;
+    double tailMaskTarget = 0.0;
     if (mTailActive && mPeak > 1.0e-5)
     {
       mTailAge += 1.0;
       const double start = mPeak * 0.78;
       const double span = std::max(mPeak * 0.62, 1.0e-7);
       const double progress = Clamp((start - mSlowEnv) / span, 0.0, 1.0);
-      tailMask = progress * progress * (3.0 - 2.0 * progress);
+      tailMaskTarget = progress * progress * (3.0 - 2.0 * progress);
       const double requested = TailCurve::Gain(mTailAge, sr, bounce, bounceShape, tail, tailShape);
       mTailGainTarget = std::min(mTailGainTarget, requested);
       if (mSlowEnv < 1.0e-6)
@@ -120,6 +121,9 @@ public:
     }
 
     mTailGain += mTailSlew * (mTailGainTarget - mTailGain);
+    // Retriggering must not instantly erase the old release mask. Slew the
+    // mask independently so a tight Bounce cannot create a gain step/pop.
+    mTailMask += mTailMaskSlew * (tailMaskTarget - mTailMask);
     // A new transient may smoothly restore the release state; ordinary release
     // remains monotonic and cannot rise again within the same detected note.
     const int shape = static_cast<int>(Clamp(sauceShape, 0, 2));
@@ -128,7 +132,7 @@ public:
 
     const double attackGain = std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
-    const double releaseGain = 1.0 + tailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
+    const double releaseGain = 1.0 + mTailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
     return input * transientGain * releaseGain;
   }
 
@@ -136,6 +140,7 @@ public:
   {
     mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
+    mTailMask = 0.0;
     mSamplesSinceTransient = 1.0e9;
     mTailActive = false;
     mArmed = true;
@@ -147,7 +152,7 @@ private:
   double mAttackWeight = 0.0, mSamplesSinceTransient = 1.0e9;
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
-  double mTailSlew = 0.0;
+  double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
   bool mTailActive = false, mArmed = true;
 };
