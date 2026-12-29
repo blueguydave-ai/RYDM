@@ -70,7 +70,7 @@ RYDM::RYDM(const InstanceInfo& info)
   GetParam(kSauceShape)->InitEnum("Sauce Shape", 1, {"Sharp", "Medium", "Slow"});
   GetParam(kBounce)->InitDouble("Bounce", 0.0, -100.0, 100.0, 0.1, "%");
   GetParam(kBounceShape)->InitEnum("Bounce Shape", 1, {"Sharp", "Medium", "Slow"});
-  GetParam(kTailShape)->InitEnum("Tail Shape", 0, {"Linear", "Down Curve", "Up Curve"});
+  GetParam(kTail)->InitDouble("Tail", 0.0, -100.0, 100.0, 0.1, "%");
   GetParam(kSaturation)->InitPercentage("Saturation", 0.0, 0.0, 100.0);
   GetParam(kFrequency)->InitEnum("Frequency", 3, {"Low", "Mid", "High", "All"});
 
@@ -78,7 +78,7 @@ RYDM::RYDM(const InstanceInfo& info)
   mSmooth[kSauceShape] = 1.0;
   mSmooth[kBounce] = 0.0;
   mSmooth[kBounceShape] = 1.0;
-  mSmooth[kTailShape] = 0.0;
+  mSmooth[kTail] = 0.0;
   mSmooth[kSaturation] = 0.0;
   mSmooth[kFrequency] = 3.0;
 
@@ -122,7 +122,7 @@ RYDM::RYDM(const InstanceInfo& info)
     const KnobSlot slots[] = {
       { 72.f,  kSauce,      "SAUCE",      false, "Transient level / attack" },
       { 196.f, kBounce,     "BOUNCE",     false, "Tail length / release" },
-      { 320.f, kTailShape,  "TAIL",       false, "Release contour" },
+      { 320.f, kTail,       "TAIL",       false, "Release curve tension: negative = upward, zero = linear, positive = downward" },
       { 444.f, kSaturation, "SATURATION", false, "Harmonic saturation" },
       { 568.f, kFrequency,  "FREQUENCY",  true,  "LOW / MID / HIGH / ALL" }
     };
@@ -165,10 +165,6 @@ RYDM::RYDM(const InstanceInfo& info)
       {"SHARP", "MED", "SLOW"}, "", optionStyle,
       EVShape::EndsRounded, EDirection::Horizontal));
 
-    g->AttachControl(new IVTabSwitchControl(
-      IRECT(264.f, 697.f, 376.f, 724.f), kTailShape,
-      {"LINEAR", "DOWN", "UP"}, "", optionStyle,
-      EVShape::EndsRounded, EDirection::Horizontal));
   };
 #endif
 }
@@ -186,7 +182,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     GetParam(kSauceShape)->Value(),
     GetParam(kBounce)->Value(),
     GetParam(kBounceShape)->Value(),
-    GetParam(kTailShape)->Value(),
+    GetParam(kTail)->Value(),
     GetParam(kSaturation)->Value(),
     GetParam(kFrequency)->Value()
   };
@@ -215,7 +211,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     const int sauceShape = static_cast<int>(Clamp(std::round(mSmooth[kSauceShape]), 0.0, 2.0));
     const double bounce = mSmooth[kBounce];
     const int bounceShape = static_cast<int>(Clamp(std::round(mSmooth[kBounceShape]), 0.0, 2.0));
-    const int tailShape = static_cast<int>(Clamp(std::round(mSmooth[kTailShape]), 0.0, 2.0));
+    const double tailTension = mSmooth[kTail];
     const double saturation = Clamp(mSmooth[kSaturation] / 100.0, 0.0, 1.0);
     const double saturationDrive = 1.0 + 9.0 * saturation;
     const int frequency = static_cast<int>(Clamp(std::round(mSmooth[kFrequency]), 0.0, 3.0));
@@ -282,7 +278,7 @@ void RYDM::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       tailMask = progress * progress * (3.0 - 2.0 * progress);
 
       const double requestedGain = RYDMTailCurve::Gain(
-        mTailAgeSamples, sr, bounce, bounceShape, tailShape);
+        mTailAgeSamples, sr, bounce, bounceShape, tailTension);
       tailGainTarget = std::min(mTailGain, requestedGain);
 
       if (mSlowEnv < 1.0e-6)
