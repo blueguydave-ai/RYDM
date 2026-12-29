@@ -62,6 +62,23 @@ int main()
     Require(std::abs(untouchedMid-0.01)<1.0e-12 && std::abs(untouchedHigh-0.01)<1.0e-12,
             "a transient in one band cannot alter another band's state");
   }
+  {
+    // Constant audio input isolates detector-driven gain discontinuities.
+    // A second transient arrives while the first tight release is still active.
+    rydm::BandDynamics dynamics;
+    double previous=1.0;
+    double largestRetriggerStep=0.0;
+    constexpr int retriggerAt=3000;
+    for(int n=0;n<6000;++n) {
+      const double detector=(n==0 || n==retriggerAt) ? 1.0 : 0.0;
+      const double out=dynamics.Process(1.0,detector,48000.0,0.0,1,-100.0,0,0.0,1);
+      if(n>=retriggerAt-3 && n<=retriggerAt+12)
+        largestRetriggerStep=std::max(largestRetriggerStep,std::abs(out-previous));
+      previous=out;
+    }
+    Require(largestRetriggerStep<0.035,
+            "tight Bounce retrigger gain transition is click-safe");
+  }
   std::cout<<"RYDM DSP regression tests passed.\n";
   return 0;
 }
