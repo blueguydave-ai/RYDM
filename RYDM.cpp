@@ -93,12 +93,8 @@ RYDM::RYDM(const InstanceInfo& info)
 
     // AttachBackground is a dedicated background layer: it cannot cover or
     // intercept any knob's mouse events.
-    const IBitmap background = g->LoadBitmap(RYDM_BACKGROUND);
     const IBitmap knob = g->LoadBitmap(RYDM_KNOB);
-    if (background.IsValid())
-      g->AttachBackground(background);
-    else
-      g->AttachPanelBackground(IColor(255, 8, 10, 15));
+    g->AttachBackground(RYDM_BACKGROUND);
 
     if (!knob.IsValid())
       return;
