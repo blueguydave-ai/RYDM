@@ -1,0 +1,16 @@
+#pragma once
+
+#include "IPlug_include_in_plug_hdr.h"
+#include "RYDMReactor.h"
+#include <atomic>
+#include <vector>
+
+namespace rydm_ui {
+void AttachEditor(iplug::igraphics::IGraphics& g,
+                  RYDMReactor*& reactor,
+                  const std::atomic<float>* inputWave,
+                  const std::atomic<float>* outputWave,
+                  const std::atomic<unsigned>* waveWrite,
+                  std::vector<iplug::igraphics::IControl*>& individualControls,
+                  std::vector<iplug::igraphics::IControl*>& fullTrackControls);
+}
