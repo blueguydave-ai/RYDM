@@ -19,8 +19,8 @@ inline iplug::igraphics::IVStyle KnobStyle()
   s.roundness = 0.35f;
   s.widgetFrac = 0.72f;
   s.labelOrientation = EOrientation::North;
-  s.labelText = IText(11.f, kText);
-  s.valueText = IText(10.f, kMuted);
+  s.labelText = IText(11.f, kText, "Roboto-Regular");
+  s.valueText = IText(10.f, kMuted, "Roboto-Regular");
   s.colorSpec = IVColorSpec({
     IColor(255, 18, 19, 21),  // background / knob face
     IColor(255, 145, 148, 151), // inactive
