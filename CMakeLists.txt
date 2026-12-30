@@ -11,6 +11,8 @@ find_package(iPlug2 REQUIRED)
 iplug_add_plugin(${PROJECT_NAME}
   SOURCES
     RYDM.cpp
+    RYDMEditor.cpp
+    RYDMEditor.h
     RYDM.h
     RYDMDSP.h
     RYDMReactor.cpp
