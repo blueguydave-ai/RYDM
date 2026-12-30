@@ -23,7 +23,6 @@ iplug_add_plugin(${PROJECT_NAME}
     RYDMCompositing.h
   RESOURCES
     background.jpg
-    knob.png
     ${IPLUG2_DIR}/Examples/IPlugControls/resources/fonts/Roboto-Regular.ttf
   FORMATS VST3
 )
