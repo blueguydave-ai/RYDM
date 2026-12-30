@@ -97,5 +97,10 @@ void AttachEditor(IGraphics& g,
                                      IText(10.f, kMuted));
   g.AttachControl(fullLabel);
   fullTrackControls.push_back(fullLabel);
+
+  // Individual Track is the default parameter state; hide the inactive bank
+  // immediately instead of waiting for the first idle callback.
+  for(auto* control : fullTrackControls)
+    if(control) control->Hide(true);
 }
 } // namespace rydm_ui
