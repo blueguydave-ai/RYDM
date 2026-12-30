@@ -74,6 +74,11 @@ jobs:
 
           $binary = Join-Path $stage 'Contents/x86_64-win/RYDM.vst3'
           if (!(Test-Path $binary)) { throw 'Staged VST3 binary is missing.' }
+          $binarySize = (Get-Item $binary).Length
+          if ($binarySize -lt 1500000) {
+            throw "VST3 binary is only $binarySize bytes; expected embedded background/font resources. Check resources/main.rc."
+          }
+          Write-Host "Verified embedded-resource binary size: $binarySize bytes"
           Get-FileHash $binary -Algorithm SHA256 | Format-List
           Write-Host "Verified VST3 binary: $binary"
 
