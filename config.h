@@ -22,6 +22,7 @@
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 1
 #define ROBOTO_FN "Roboto-Regular.ttf"
+#define BACKGROUND_FN "background.jpg"
 #define PLUG_WIDTH 1280
 #define PLUG_HEIGHT 760
 #define PLUG_FPS 30
