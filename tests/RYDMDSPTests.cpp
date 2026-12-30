@@ -84,6 +84,25 @@ int main()
     Require(gainAfterRetrigger>gainAtRetrigger+0.50,
             "new transient smoothly restores gain after tight Bounce");
   }
+  {
+    // Saturation + linked lookahead limiting must remain finite and respect
+    // the configured -1 dBFS ceiling on both channels.
+    RYDMChilliOversampler oversampler;
+    RYDMLookaheadLimiter limiter;
+    constexpr double ceiling=0.8912509381337456;
+    const double release=1.0-std::exp(-1.0/(0.080*48000.0));
+    double in[2]={}, saturated[2]={}, out[2]={};
+    for(int n=0;n<50000;++n) {
+      in[0]=1.25*std::sin(2.0*3.141592653589793*110.0*n/48000.0);
+      in[1]=0.95*std::sin(2.0*3.141592653589793*220.0*n/48000.0);
+      oversampler.ProcessFrame(in,2,5.0,true,saturated);
+      limiter.ProcessFrame(saturated,2,ceiling,release,out);
+      Require(std::isfinite(out[0])&&std::isfinite(out[1]),
+              "oversampler and limiter output remain finite");
+      Require(std::abs(out[0])<=ceiling+1.0e-9&&std::abs(out[1])<=ceiling+1.0e-9,
+              "linked limiter respects the peak ceiling");
+    }
+  }
   std::cout<<"RYDM DSP regression tests passed.\n";
   return 0;
 }
