@@ -25,4 +25,7 @@ iplug_add_plugin(${PROJECT_NAME}
     background.jpg
     ${IPLUG2_DIR}/Examples/IPlugControls/resources/fonts/Roboto-Regular.ttf
   FORMATS VST3
+  RC_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${IPLUG2_DIR}/Examples/IPlugControls/resources/fonts
 )
