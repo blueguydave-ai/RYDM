@@ -1,8 +1,0 @@
-#include "../config.h"
-#include "resource.h"
-#include <windows.h>
-
-// iPlug2 loads these by the exact filename and matching image extension.
-// The faceplate source is JPEG data (now named .jpg); the rotary artwork is PNG.
-RYDM_BACKGROUND_FN JPG "../background.jpg"
-RYDM_KNOB_FN PNG "../knob.png"
