@@ -24,7 +24,7 @@ void AttachEditor(IGraphics& g,
   // AttachBackground() blindly constructs an IBitmapControl even when the
   // resource is missing. Guard the bitmap to avoid a null-backed draw control.
   if(background.IsValid())
-    g.AttachControl(new IBitmapControl(0.f, 0.f, background, kNoParameter, EBlend::Default));
+    g.AttachControl(new IBitmapControl(0.f, 0.f, background, iplug::kNoParameter, EBlend::Default));
 
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
