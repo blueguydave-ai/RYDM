@@ -23,5 +23,7 @@ private:
   const std::atomic<float>* mOutput;
   const std::atomic<unsigned>* mWriteIndex;
   bool mPointerNear = false;
+  bool mRippleActive = false;
   float mRipplePhase = 0.f;
+  float mIdlePhase = 0.f;
 };
