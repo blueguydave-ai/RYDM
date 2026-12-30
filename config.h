@@ -25,6 +25,7 @@
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 0
+#define PLUG_HOST_RESIZE 0
 
 #define VST3_SUBCATEGORY "Fx"
 #define APP_NUM_CHANNELS 2
