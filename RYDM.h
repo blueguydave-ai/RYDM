@@ -23,7 +23,6 @@ public:
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
-  void OnParamChange(int paramIdx) override;
 private:
   double mSmooth[kNumParams] {};
   RYDMThreeBandSplitter mBandSplit[2];
