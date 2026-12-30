@@ -48,6 +48,11 @@ RYDM::RYDM(const InstanceInfo& info)
                         GetScaleForScreen(rydm_ui::kWidth, rydm_ui::kHeight));
   };
   mLayoutFunc = [&](IGraphics* g) {
+    // LayoutUI may run again after an editor recreation. Never retain controls
+    // owned by a previous IGraphics instance.
+    mReactorControl=nullptr;
+    mIndividualControls.clear();
+    mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
                           &mWaveWrite, mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
@@ -55,14 +60,36 @@ RYDM::RYDM(const InstanceInfo& info)
 #endif
 }
 
+void RYDM::OnReset()
+{
+  Plugin::OnReset();
+  for(auto& split : mBandSplit) split = RYDMThreeBandSplitter{};
+  for(auto& band : mBandDynamics) band = rydm::BandDynamics{};
+  mOversampler = RYDMChilliOversampler{};
+  mLimiter = RYDMLookaheadLimiter{};
+  for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
+  for(auto& v : mOutputWave) v.store(0.0f,std::memory_order_relaxed);
+  mWaveWrite.store(0,std::memory_order_relaxed);
+  mWaveDecimator=0;
+}
+
 void RYDM::OnIdle()
 {
 #if IPLUG_EDITOR
+  // IGraphics owns the controls. Once its window closes, all stored control
+  // pointers are invalid and must never be dereferenced.
+  if(!GetUI()) {
+    mReactorControl=nullptr;
+    mIndividualControls.clear();
+    mFullTrackControls.clear();
+    mLastUIMode=-1;
+    return;
+  }
   const int mode=GetParam(kMode)->Int();
   if(mode!=mLastUIMode) {
     const bool full=(mode==1);
-    for(auto* c:mIndividualControls) { c->Hide(full); c->SetDirty(false); }
-    for(auto* c:mFullTrackControls) { c->Hide(!full); c->SetDirty(false); }
+    for(auto* c:mIndividualControls) if(c) { c->Hide(full); c->SetDirty(false); }
+    for(auto* c:mFullTrackControls) if(c) { c->Hide(!full); c->SetDirty(false); }
     mLastUIMode=mode;
   }
   if(mReactorControl) mReactorControl->SetDirty(false);
@@ -72,9 +99,16 @@ void RYDM::OnIdle()
 #if IPLUG_DSP
 void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
 {
-  const int nChans=std::min(NOutChansConnected(),2);
+  const int nInChans=std::min(NInChansConnected(),2);
+  const int nOutChans=std::min(NOutChansConnected(),2);
   const double sr=GetSampleRate();
-  if(sr<=0.0||nChans<=0) return;
+  if(nFrames<=0||nOutChans<=0) return;
+  if(sr<=0.0||nInChans<=0) {
+    for(int c=0;c<nOutChans;++c)
+      std::fill(outputs[c],outputs[c]+nFrames,static_cast<sample>(0));
+    return;
+  }
+
   double target[kNumParams];
   for(int p=0;p<kNumParams;++p) target[p]=GetParam(p)->Value();
   const double paramCoeff=1.0-std::exp(-1.0/(0.012*sr));
@@ -83,20 +117,33 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
+
   for(int s=0;s<nFrames;++s) {
     for(int p=0;p<kNumParams;++p) mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
     const bool fullTrack=mSmooth[kMode]>=0.5;
     const int frequency=static_cast<int>(ClampValue(std::round(mSmooth[kFrequency]),0.0,3.0));
     const double saturation=ClampValue(mSmooth[kSaturation]/100.0,0.0,1.0);
     const double drive=1.0+9.0*saturation;
-    for(int c=0;c<nChans;++c) dry[c]=static_cast<double>(inputs[c][s]);
-    for(int c=0;c<nChans;++c) {
+
+    // Explicit channel mapping: mono is duplicated to stereo; stereo-to-mono
+    // is averaged defensively even though it is not a declared primary layout.
+    if(nInChans==1 && nOutChans==2) {
+      dry[0]=dry[1]=static_cast<double>(inputs[0][s]);
+    } else if(nInChans==2 && nOutChans==1) {
+      dry[0]=0.5*(static_cast<double>(inputs[0][s])+static_cast<double>(inputs[1][s]));
+      dry[1]=dry[0];
+    } else {
+      for(int c=0;c<nOutChans;++c) dry[c]=static_cast<double>(inputs[std::min(c,nInChans-1)][s]);
+    }
+
+    for(int c=0;c<nOutChans;++c) {
       double low=0.0,mid=0.0,high=0.0;
       mBandSplit[c].Process(dry[c],sr,low,mid,high);
       if(c==0) { bandL[0]=low;bandL[1]=mid;bandL[2]=high; }
       else { bandR[0]=low;bandR[1]=mid;bandR[2]=high; }
     }
-    if(nChans==1) { bandR[0]=bandL[0];bandR[1]=bandL[1];bandR[2]=bandL[2]; }
+    if(nOutChans==1) { bandR[0]=bandL[0];bandR[1]=bandL[1];bandR[2]=bandL[2]; }
+
     double linked[3]={};
     for(int b=0;b<3;++b) linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b]));
     double gains[3]={1.0,1.0,1.0};
@@ -116,15 +163,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape);
       gains[b]=selected?bandGain:1.0;
     }
-    for(int c=0;c<nChans;++c) {
+    for(int c=0;c<nOutChans;++c) {
       const double low=(c==0?bandL[0]:bandR[0])*gains[0];
       const double mid=(c==0?bandL[1]:bandR[1])*gains[1];
       const double high=(c==0?bandL[2]:bandR[2])*gains[2];
       wet[c]=low+mid+high;
     }
-    mOversampler.ProcessFrame(wet,nChans,drive,saturation>1.0e-5,delayedWet);
-    mLimiter.ProcessFrame(delayedWet,nChans,ceiling,limiterRelease,limited);
-    for(int c=0;c<nChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
+    mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
+    mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
+    for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
+
     if((mWaveDecimator++ & 31u)==0u) {
       const unsigned wi=mWaveWrite.load(std::memory_order_relaxed)%RYDMReactor::kSamples;
       mInputWave[wi].store(static_cast<float>(dry[0]),std::memory_order_relaxed);
