@@ -18,6 +18,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/RYDMDSPTests.cpp -o rydm-dsp-tests
       - name: Run DSP regression tests
         run: ./rydm-dsp-tests
+      - name: Run DSP regression tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer tests/RYDMDSPTests.cpp -o rydm-dsp-tests-sanitized
+          ./rydm-dsp-tests-sanitized
 
   build-windows:
     needs: test-dsp
