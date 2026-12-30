@@ -133,9 +133,12 @@ public:
     const double attackCoeff = transientMask > mAttackWeight ? mSauceAttack[shape] : mSauceRelease[shape];
     mAttackWeight += attackCoeff * (transientMask - mAttackWeight);
 
-    const double attackGain = std::pow(10.0, sauceDb / 20.0);
+    // Avoid an expensive dB conversion on the common neutral-Sauce path.
+    const double attackGain = std::abs(sauceDb) < 1.0e-9
+      ? 1.0 : std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
-    const double releaseGain = 1.0 + mTailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
+    const double releaseGain = (mTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
+      ? 1.0 : 1.0 + mTailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
     return input * transientGain * releaseGain;
   }
 
@@ -194,7 +197,9 @@ public:
   void ProcessFrame(const double* wetIn, int channels,
                    double drive, bool enabled, double* wetOut)
   {
-    const double normalizer = std::max(std::tanh(std::max(1.0, drive)), 1.0e-9);
+    // The nonlinear normalization is unnecessary when saturation is bypassed.
+    const double normalizer = enabled
+      ? std::max(std::tanh(std::max(1.0, drive)), 1.0e-9) : 1.0;
     for (int c=0;c<channels;++c) {
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
