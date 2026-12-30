@@ -3,6 +3,7 @@
 #include "RYDMControls.h"
 #include "RYDMLayout.h"
 #include "RYDMTheme.h"
+#include "config.h"
 
 using namespace iplug::igraphics;
 
@@ -15,16 +16,18 @@ void AttachEditor(IGraphics& g,
                   std::vector<IControl*>& individualControls,
                   std::vector<IControl*>& fullTrackControls)
 {
-  // Keep the canvas deliberately matte; controls and type carry the hierarchy.
-  g.AttachPanelBackground(kBackground);
+  // Load the bundled font before attaching any text controls. The previous build
+  // referenced font IDs that were never registered, so much of the UI rendered blank.
+  g.LoadFont("Roboto-Regular", ROBOTO_FN);
+  g.AttachBackground("background.jpg");
 
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
-  g.AttachControl(new ITextControl(IRECT(58, 25, 420, 84), "RYDM", IText(43.f, kText)));
+  g.AttachControl(new ITextControl(IRECT(58, 25, 420, 84), "RYDM", IText(43.f, kText, "Roboto-Regular")));
   g.AttachControl(new ITextControl(IRECT(930, 38, 1218, 78), "by waytoojayy",
-                                   IText(22.f, kMuted, nullptr, EAlign::Far)));
+                                   IText(22.f, kMuted, "Roboto-Regular", EAlign::Far)));
   g.AttachControl(new ITextControl(IRECT(60, 101, 540, 126),
-                                   "TRANSIENT  /  TAIL SHAPING", IText(10.f, kMuted)));
+                                   "TRANSIENT  /  TAIL SHAPING", IText(10.f, kMuted, "Roboto-Regular")));
 
   auto* mode = new IVTabSwitchControl(IRECT(930, 105, 1218, 145), 0,
                                       {"INDIVIDUAL", "FULL TRACK"}, "",
@@ -35,9 +38,9 @@ void AttachEditor(IGraphics& g,
                             inputWave, outputWave, waveWrite);
   g.AttachControl(reactor);
   g.AttachControl(new ITextControl(IRECT(65, 351, 265, 372),
-                                  "INPUT  /  MUTED GREY", IText(9.f, kMuted)));
+                                  "INPUT  /  MUTED GREY", IText(9.f, kMuted, "Roboto-Regular")));
   g.AttachControl(new ITextControl(IRECT(265, 351, 490, 372),
-                                  "OUTPUT  /  BURNT ORANGE", IText(9.f, kOrange)));
+                                  "OUTPUT  /  BURNT ORANGE", IText(9.f, kOrange, "Roboto-Regular")));
 
   auto addKnob = [&](int param, const char* label, const IRECT& r,
                      std::vector<IControl*>& group) {
@@ -77,7 +80,7 @@ void AttachEditor(IGraphics& g,
   for (int band = 0; band < 3; ++band) {
     const float x = 70.f + band * 390.f;
     auto* title = new ITextControl(IRECT(x, 410, x + 345.f, 444),
-                                   names[band], IText(15.f, kText));
+                                   names[band], IText(15.f, kText, "Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
 
