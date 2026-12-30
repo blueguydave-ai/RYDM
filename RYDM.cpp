@@ -47,55 +47,8 @@ RYDM::RYDM(const InstanceInfo& info)
                         GetScaleForScreen(rydm_ui::kWidth, rydm_ui::kHeight));
   };
   mLayoutFunc = [&](IGraphics* g) {
-    g->AttachPanelBackground(rydm_ui::kBackground);
-    const IRECT b=g->GetBounds();
-    g->AttachControl(new ITextControl(IRECT(58,28,360,86),"RYDM",IText(43,rydm_ui::kText,"Unbounded")));
-    g->AttachControl(new ITextControl(IRECT(930,38,1218,82),"by waytoojayy",IText(23,rydm_ui::kMuted,"Indie Flower",EAlign::Far)));
-    g->AttachControl(new ITextControl(IRECT(60,103,500,130),"TRANSIENT / TAIL SHAPING",IText(10,rydm_ui::kMuted)));
-    g->AttachControl(new IVTabSwitchControl(IRECT(930,112,1218,150),kMode,{"INDIVIDUAL","FULL TRACK"},"",DEFAULT_STYLE));
-
-    mReactorControl = new RYDMReactor(IRECT(64,180,1216,350),mInputWave.data(),mOutputWave.data(),&mWaveWrite);
-    g->AttachControl(mReactorControl);
-    g->AttachControl(new ITextControl(IRECT(65,355,250,378),"INPUT  /  MUTED GREY",IText(9,rydm_ui::kMuted)));
-    g->AttachControl(new ITextControl(IRECT(250,355,470,378),"OUTPUT  /  BURNT ORANGE",IText(9,rydm_ui::kOrange)));
-
-    auto addKnob=[&](int param,const char* label,const IRECT& r,std::vector<IControl*>& group) {
-      auto* c=new IVKnobControl(r,param,label,rydm_ui::KnobStyle(),false,false);
-      g->AttachControl(c); group.push_back(c);
-    };
-    auto addShape=[&](int param,const IRECT& r,std::vector<IControl*>& group) {
-      auto* c=new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",DEFAULT_STYLE);
-      g->AttachControl(c); group.push_back(c);
-    };
-
-    // Individual Track: deliberately spacious, with the reactor retaining visual priority.
-    addKnob(kSauce,"SAUCE",IRECT(190,438,330,578),mIndividualControls);
-    addKnob(kBounce,"BOUNCE",IRECT(460,438,600,578),mIndividualControls);
-    addKnob(kTail,"TAIL",IRECT(730,438,870,578),mIndividualControls);
-    addKnob(kSaturation,"SATURATION",IRECT(1000,438,1140,578),mIndividualControls);
-    addShape(kSauceShape,IRECT(185,594,335,626),mIndividualControls);
-    addShape(kBounceShape,IRECT(455,594,605,626),mIndividualControls);
-    addShape(kTailShape,IRECT(725,594,875,626),mIndividualControls);
-    auto* freq=new IVTabSwitchControl(IRECT(460,668,870,704),kFrequency,{"LOW","MID","HIGH","ALL"},"FREQUENCY",DEFAULT_STYLE);
-    g->AttachControl(freq); mIndividualControls.push_back(freq);
-    g->AttachControl(new ITextControl(IRECT(60,672,300,700),"INDIVIDUAL TRACK",IText(11,rydm_ui::kMuted)));
-
-    // Full Track: three independent vertical band columns, hidden until selected.
-    const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
-    const char* names[3]={"LOW","MID","HIGH"};
-    for(int band=0;band<3;++band) {
-      const float x=70.f+band*390.f;
-      auto* title=new ITextControl(IRECT(x,415,x+340,450),names[band],IText(16,rydm_ui::kText));
-      g->AttachControl(title); mFullTrackControls.push_back(title);
-      addKnob(starts[band],"SAUCE",IRECT(x+5,462,x+115,572),mFullTrackControls);
-      addKnob(starts[band]+2,"BOUNCE",IRECT(x+120,462,x+230,572),mFullTrackControls);
-      addKnob(starts[band]+4,"TAIL",IRECT(x+235,462,x+345,572),mFullTrackControls);
-      addShape(starts[band]+1,IRECT(x+5,590,x+115,620),mFullTrackControls);
-      addShape(starts[band]+3,IRECT(x+120,590,x+230,620),mFullTrackControls);
-      addShape(starts[band]+5,IRECT(x+235,590,x+345,620),mFullTrackControls);
-    }
-    auto* fullLabel=new ITextControl(IRECT(70,674,350,704),"FULL TRACK  /  THREE-BAND CONTROL",IText(10,rydm_ui::kMuted));
-    g->AttachControl(fullLabel); mFullTrackControls.push_back(fullLabel);
+    rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
+                          &mWaveWrite, mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
   };
 #endif
