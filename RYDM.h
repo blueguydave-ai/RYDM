@@ -25,6 +25,7 @@ class RYDM final : public Plugin
 public:
   RYDM(const InstanceInfo& info);
   void OnIdle() override;
+  void OnReset() override;
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
