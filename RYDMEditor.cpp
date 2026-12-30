@@ -19,7 +19,7 @@ void AttachEditor(IGraphics& g,
   // Load the bundled font before attaching any text controls. The previous build
   // referenced font IDs that were never registered, so much of the UI rendered blank.
   g.LoadFont("Roboto-Regular", ROBOTO_FN);
-  g.AttachBackground("background.jpg");
+  g.AttachBackground(BACKGROUND_FN);
 
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
