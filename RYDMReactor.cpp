@@ -6,7 +6,6 @@
 using namespace iplug::igraphics;
 
 namespace {
-constexpr float kPi = 3.14159265358979323846f;
 inline float Clamp(float v, float lo, float hi)
 {
   return std::max(lo, std::min(hi, v));
@@ -27,7 +26,8 @@ RYDMReactor::RYDMReactor(const IRECT& bounds,
 void RYDMReactor::OnMouseOver(float x, float y, const IMouseMod& mod)
 {
   IControl::OnMouseOver(x, y, mod);
-  mPointerNear = true;
+  mRippleX = Clamp(x, mRECT.L, mRECT.R);
+  mRippleY = Clamp(y, mRECT.T, mRECT.B);
   mRippleActive = true;
   mRipplePhase = 0.f;
   SetDirty(false);
@@ -36,7 +36,6 @@ void RYDMReactor::OnMouseOver(float x, float y, const IMouseMod& mod)
 void RYDMReactor::OnMouseOut()
 {
   IControl::OnMouseOut();
-  mPointerNear = false;
   SetDirty(false);
 }
 
@@ -82,7 +81,7 @@ void RYDMReactor::Draw(IGraphics& g)
   {
     const float radius = 18.f + mRipplePhase * 92.f;
     const int alpha = (int) Clamp(70.f * (1.f - mRipplePhase), 0.f, 70.f);
-    g.DrawCircle(IColor(alpha, 190, 82, 43), (r.L + r.R) * 0.5f, midY, radius, nullptr, 1.f);
+    g.DrawCircle(IColor(alpha, 190, 82, 43), mRippleX, mRippleY, radius, nullptr, 1.f);
     mRipplePhase = std::min(1.f, mRipplePhase + 0.035f);
     if (mRipplePhase >= 1.f) mRippleActive = false;
   }
