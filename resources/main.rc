@@ -1,0 +1,6 @@
+// RYDM Windows resources. iPlug2 embeds these into the VST3 module.
+#include "winres.h"
+#include "..\\config.h"
+
+BACKGROUND_FN JPG BACKGROUND_FN
+ROBOTO_FN TTF ROBOTO_FN
