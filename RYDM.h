@@ -1,10 +1,14 @@
 #pragma once
 #include "IPlug_include_in_plug_hdr.h"
 #include "RYDMDSP.h"
+#include "RYDMReactor.h"
+#include <array>
+#include <atomic>
+#include <vector>
 
 enum EParams
 {
-  kMode = 0, // 0 Individual Track, 1 Full Track
+  kMode = 0,
   kSauce, kSauceShape, kBounce, kBounceShape, kTail, kTailShape, kFrequency,
   kSaturation,
   kLowSauce, kLowSauceShape, kLowBounce, kLowBounceShape, kLowTail, kLowTailShape,
@@ -20,6 +24,7 @@ class RYDM final : public Plugin
 {
 public:
   RYDM(const InstanceInfo& info);
+  void OnIdle() override;
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
@@ -29,4 +34,13 @@ private:
   rydm::BandDynamics mBandDynamics[3];
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
+
+  std::array<std::atomic<float>, RYDMReactor::kSamples> mInputWave {};
+  std::array<std::atomic<float>, RYDMReactor::kSamples> mOutputWave {};
+  std::atomic<unsigned> mWaveWrite {0};
+  unsigned mWaveDecimator = 0;
+  RYDMReactor* mReactorControl = nullptr;
+  std::vector<IControl*> mIndividualControls;
+  std::vector<IControl*> mFullTrackControls;
+  int mLastUIMode = -1;
 };
