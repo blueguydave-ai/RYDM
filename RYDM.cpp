@@ -5,6 +5,7 @@
 #include "RYDMLayout.h"
 #include "RYDMTheme.h"
 #include "RYDMControls.h"
+#include "RYDMEditor.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
