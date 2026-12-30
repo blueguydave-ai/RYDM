@@ -18,8 +18,13 @@ void AttachEditor(IGraphics& g,
 {
   // Load the bundled font before attaching any text controls. The previous build
   // referenced font IDs that were never registered, so much of the UI rendered blank.
-  g.LoadFont("Roboto-Regular", ROBOTO_FN);
-  g.AttachBackground(BACKGROUND_FN);
+  const bool fontLoaded = g.LoadFont("Roboto-Regular", ROBOTO_FN);
+  (void) fontLoaded; // IText safely falls back to the platform font if unavailable.
+  const IBitmap background = g.LoadBitmap(BACKGROUND_FN, 1, false);
+  // AttachBackground() blindly constructs an IBitmapControl even when the
+  // resource is missing. Guard the bitmap to avoid a null-backed draw control.
+  if(background.IsValid())
+    g.AttachControl(new IBitmapControl(0.f, 0.f, background, kNoParameter, EBlend::Default));
 
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
