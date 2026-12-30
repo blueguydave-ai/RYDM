@@ -14,6 +14,7 @@ namespace {
 inline double ClampValue(double x,double lo,double hi) { return std::max(lo,std::min(hi,x)); }
 inline double DbToGain(double db) { return std::pow(10.0,db/20.0); }
 inline double Smooth(double current,double target,double coeff) { return current+coeff*(target-current); }
+inline double FiniteSample(double value) { return std::isfinite(value) ? value : 0.0; }
 }
 
 RYDM::RYDM(const InstanceInfo& info)
@@ -128,12 +129,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     // Explicit channel mapping: mono is duplicated to stereo; stereo-to-mono
     // is averaged defensively even though it is not a declared primary layout.
     if(nInChans==1 && nOutChans==2) {
-      dry[0]=dry[1]=static_cast<double>(inputs[0][s]);
+      dry[0]=dry[1]=FiniteSample(static_cast<double>(inputs[0][s]));
     } else if(nInChans==2 && nOutChans==1) {
-      dry[0]=0.5*(static_cast<double>(inputs[0][s])+static_cast<double>(inputs[1][s]));
+      dry[0]=0.5*(FiniteSample(static_cast<double>(inputs[0][s]))+
+                  FiniteSample(static_cast<double>(inputs[1][s])));
       dry[1]=dry[0];
     } else {
-      for(int c=0;c<nOutChans;++c) dry[c]=static_cast<double>(inputs[std::min(c,nInChans-1)][s]);
+      for(int c=0;c<nOutChans;++c)
+        dry[c]=FiniteSample(static_cast<double>(inputs[std::min(c,nInChans-1)][s]));
     }
 
     for(int c=0;c<nOutChans;++c) {
