@@ -25,6 +25,24 @@ Use a restrained, premium, dark cinematic instrument/effect aesthetic. The estab
 
 Do not invent decorative elements that obscure function. Use deliberate hierarchy, consistent spacing, legible typography, readable labels, meaningful control grouping, restrained highlights, realistic depth and subtle shadows. Every visual element must support operation or brand identity.
 
+### Confirmed RYDM visual specification
+
+- Overall: dark cinematic, matte black/charcoal, restrained burnt-orange accents, premium and stoic. Preserve generous negative space; empty space is intentional.
+- Composition: asymmetrical/editorial, with varied element sizes. The waveform reactor is integrated into the composition rather than forced into the centre.
+- Branding: RYDM logo at top-left in Unbounded; "by waytoojayy" at top-right in Indie Flower, with "by" smaller than "waytoojayy". Knob names and labels use Montserrat.
+- Hierarchy: RYDM logo first, creator signature second, control labels third. Visually, the waveform reactor is first, knobs second, all other elements third.
+- Background: almost entirely matte black/charcoal; any gradients or atmospheric lighting are barely perceptible.
+- Glass: selectively mix clear and smoked glass. Use noticeable, uneven/wavy refraction rather than smooth generic edge blur. A subtle liquid-glass ripple spreads and fades only when the cursor approaches/interacts; glass remains still otherwise. Background blur is limited to the area behind glass elements. Add subtle chromatic aberration around glass edges and extremely faint ambient reflections around panel edges; no obvious light spill.
+- Shadows: tight contact shadows, not floating drop shadows.
+- Burnt-orange glow: adaptive—faint at idle, stronger during interaction/audio activity. Knobs have no idle glow; when hovered/adjusted, the orange indicator brightens and a thin orange activity ring appears.
+- Knobs: matte black, sculpted 3D treatment, smooth faces with subtle edge micro-texture, realistic contact shadows, burnt-orange indicator. Parameter value appears above a knob only while it is being adjusted, then disappears.
+- Reactor: frameless, floating directly over the background. One shared display with overlapping input/output waveforms: input muted grey, processed output burnt orange. Use glowing outline waveforms. It must show continuous real-time signal movement and distinct transient peaks with actual tail decay. During silence, show only a gentle breathing idle glow, not fabricated audio activity.
+- Reactor width adapts between modes. Keep negative space around it.
+- Individual Track: large, spacious controls with room for the reactor.
+- Full Track: three vertical LOW / MID / HIGH columns; each band has its own SAUCE, BOUNCE and TAIL plus its response sub-options.
+- Mode switching: smooth, restrained transition between distinct layouts; transitions should be subtle and responsive.
+- These visual requirements do not authorize substituting simulated waveform data for actual audio. Use a safe audio-to-UI bridge; never block the audio thread.
+
 ## Required code ownership and module map for the future UI
 
 The editor must be rebuilt as separate modules so a developer can identify and change a visual feature without hunting through DSP code.
@@ -36,11 +54,11 @@ The editor must be rebuilt as separate modules so a developer can identify and c
 | `RYDMTheme.h` | Font families/sizes/weights, text colours, panel colours, borders, radii, accent colours and shared style tokens | Typography, palette and global visual style |
 | `RYDMControls.cpp/.h` | Custom knob, switch, meter, tab and other reusable control drawing/interaction | Knob appearance, pointer, value arc, hover/active states and control-specific effects |
 | `RYDMAssets.cpp/.h` | Image loading, resource IDs, asset validation, caching and fallback behaviour | Background image, knob PNGs, icons, textures and asset replacement |
-| `RYDMCompositing.cpp/.h` | Layer ordering, opacity, blur, glass/refraction overlays, blend modes, gradients and clipping | Glass appearance, transparency, chromatic edge effects and visual layering |
+| `RYDMCompositing.cpp/.h` | Layer ordering, opacity, blur behind glass, uneven refraction, cursor-triggered ripple, chromatic edge effects, reflections, blend modes and clipping | Glass appearance, transparency and visual layering |\n| `RYDMReactor.cpp/.h` | Input/output waveform capture bridge and custom waveform rendering | Actual signal display, transient peaks, release tails, idle breathing and waveform styling |
 | `RYDMDSP.h` | Audio algorithms and DSP state only | Audio response and signal processing; never visual styling |
 | `RYDM.cpp` | Plugin parameters and audio processing | Parameter definitions and ProcessBlock; keep editor drawing out of this file |
 
-These are proposed boundaries for the next UI implementation, not files that currently exist. Do not create a monolithic editor file that mixes layout, image loading, typography, custom drawing and DSP.
+These are proposed boundaries for the UI implementation, not files that currently exist. Add a dedicated `RYDMReactor.cpp/.h` module for the audio-reactive waveform control and its UI-thread rendering. Do not create a monolithic editor file that mixes layout, image loading, typography, custom drawing and DSP.
 
 ## Line-specific change guidance required during development
 
