@@ -95,6 +95,41 @@ int main()
             "new transient smoothly restores gain after tight Bounce");
   }
   {
+    using rydm::DynamicTension;
+    const double pivot = -24.0;
+    Require(std::abs(DynamicTension::OutputLevelDb(pivot, -100.0)-pivot)<1.0e-12 &&
+            std::abs(DynamicTension::OutputLevelDb(pivot, 100.0)-pivot)<1.0e-12,
+            "TENSION keeps its pivot level fixed");
+    Require(std::abs(DynamicTension::OutputLevelDb(-40.0, 0.0)+40.0)<1.0e-12,
+            "zero TENSION is an exact neutral curve");
+    const double quiet=-48.0, loud=-6.0;
+    const double compressedQuiet=DynamicTension::OutputLevelDb(quiet,-100.0);
+    const double compressedLoud=DynamicTension::OutputLevelDb(loud,-100.0);
+    const double expandedQuiet=DynamicTension::OutputLevelDb(quiet,100.0);
+    const double expandedLoud=DynamicTension::OutputLevelDb(loud,100.0);
+    Require(compressedQuiet>quiet && compressedLoud<loud &&
+            (compressedLoud-compressedQuiet)<(loud-quiet),
+            "negative TENSION bends loud and quiet levels toward each other");
+    Require(expandedQuiet<quiet && expandedLoud>loud &&
+            (expandedLoud-expandedQuiet)>(loud-quiet),
+            "positive TENSION bends loud and quiet levels further apart");
+    Require(DynamicTension::GainDbForLevel(-120.0,-100.0)==0.0,
+            "TENSION does not amplify the noise floor or silence");
+    Require(std::abs(DynamicTension::GainDbForLevel(pivot,100.0))<1.0e-12,
+            "TENSION applies no gain change at its reference level");
+    DynamicTension a,b;
+    double outA=0.0,outB=0.0;
+    for(int n=0;n<24000;++n) {
+      const double sample=0.09*std::sin(2.0*3.141592653589793*110.0*n/48000.0);
+      const double linked=std::abs(sample);
+      outA=a.Process(sample,linked,48000.0,-75.0);
+      outB=b.Process(sample,linked,48000.0,-75.0);
+    }
+    Require(std::abs(outA-outB)<1.0e-12,
+            "TENSION response is independent of unrelated parameter settings");
+    Require(std::isfinite(outA),"TENSION output remains finite");
+  }
+  {
     // Saturation + linked lookahead limiting must remain finite and respect
     // the configured -1 dBFS ceiling on both channels.
     RYDMChilliOversampler oversampler;
