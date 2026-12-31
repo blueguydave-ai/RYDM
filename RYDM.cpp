@@ -143,6 +143,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const double limiterRelease=1.0-std::exp(-1.0/(0.080*sr));
   const double ceiling=DbToGain(-1.0);
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
+  const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
+  const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
+  auto readCurve=[&](int bank,double* values) {
+    for(int i=0;i<10;++i) values[i]=mSmooth[curveStarts[bank]+i];
+    for(int i=0;i<4;++i) values[10+i]=mSmooth[curveExtraStarts[bank]+i];
+  };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
 
@@ -210,9 +216,9 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         const double processedR=bandR[b]*gains[b];
         const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
         updatePeak(2+b,processedLinked);
-        const int curveStarts[3]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
-        const double curveGain=mBandCurve[b].Process(processedLinked,sr,
-                                                      &mSmooth[curveStarts[b]]);
+        double curveParams[rydm::TransferCurve::kParameterCount]{};
+        readCurve(2+b,curveParams);
+        const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
         bandL[b]=processedL*curveGain;
         bandR[b]=processedR*curveGain;
         gains[b]=1.0;
@@ -231,9 +237,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const double linkedWet=std::max(std::abs(delayedWet[0]),
                                     nOutChans>1?std::abs(delayedWet[1]):0.0);
     updatePeak(fullTrack?1:0,linkedWet);
+    double overallCurve[rydm::TransferCurve::kParameterCount]{};
+    readCurve(fullTrack?1:0,overallCurve);
     const double overallGain=fullTrack
-      ? mMasterCurve.Process(linkedWet,sr,&mSmooth[kMasterCurveP1X])
-      : mIndividualCurve.Process(linkedWet,sr,&mSmooth[kIndividualCurveP1X]);
+      ? mMasterCurve.Process(linkedWet,sr,overallCurve)
+      : mIndividualCurve.Process(linkedWet,sr,overallCurve);
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
