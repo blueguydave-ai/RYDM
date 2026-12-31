@@ -238,11 +238,17 @@ public:
 
     double shaped=u;
     switch(curveType) {
-      case 1: { // Double Curve: smooth S transition with adjustable steepness.
-        const double exponent=2.0+6.0*std::abs(bend);
-        const double a=std::pow(u,exponent);
-        const double b=std::pow(1.0-u,exponent);
-        shaped=a/std::max(1.0e-12,a+b);
+      case 1: { // Double Curve: an S transition whose midpoint moves with handle tension.
+        // The pivot is deliberately directional: moving the handle up or down
+        // changes where the transition accelerates, rather than being ignored.
+        const double pivot=Clamp(0.5+0.40*bend,0.10,0.90);
+        if(u<=pivot) {
+          const double t=u/pivot;
+          shaped=0.5*(t*t*(3.0-2.0*t));
+        } else {
+          const double t=(u-pivot)/(1.0-pivot);
+          shaped=0.5+0.5*(t*t*(3.0-2.0*t));
+        }
         break;
       }
       case 2: // Hold: retain the first value until the next anchor.
