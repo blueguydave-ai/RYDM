@@ -193,17 +193,29 @@ public:
 
   void OnMouseDown(float x,float y,const IMouseMod& mod) override
   {
-    if(mod.R) {
-      for(int i=0;i<NVals();++i) SetValueToDefault(i);
-      mDragKind=0;
-      return;
-    }
     const IRECT plot=PlotRect();
     const double width=std::max(1.f,plot.R-plot.L);
     const double height=std::max(1.f,plot.B-plot.T);
     const auto values=ReadValues();
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    if(mod.R) {
+      int removeSlot=-1;
+      double closest=18.0*18.0;
+      for(int i=0;i<nodeCount;++i) if(nodeSlots[i]>=3) {
+        const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
+        const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+        if(d2<closest) { closest=d2; removeSlot=nodeSlots[i]; }
+      }
+      if(removeSlot>=3) {
+        SetValueFromUserInput(0.0,removeSlot*2);
+        SetValueFromUserInput(0.0,removeSlot*2+1);
+      } else {
+        for(int i=0;i<NVals();++i) SetValueToDefault(i);
+      }
+      mDragKind=0;
+      return;
+    }
     double best=18.0*18.0;
     mDragKind=0;
     for(int i=0;i<nodeCount;++i) {
