@@ -97,8 +97,7 @@ int main()
   {
     // High Sauce must not create a discontinuous gain step. The same
     // BandDynamics processor is used in Individual and each Full Track band.
-    auto checkSauceSlew=[](double sauceDb) {
-      rydm::BandDynamics dynamics;
+    auto checkSauceSlew=[](rydm::BandDynamics& dynamics,double sauceDb) {
       double previous=0.8;
       double largestStep=0.0;
       for(int n=0;n<12000;++n) {
@@ -110,14 +109,15 @@ int main()
       }
       return largestStep;
     };
-    Require(checkSauceSlew(12.0)<0.01,
-            "maximum positive Sauce remains click-safe on a sustained sample");
-    Require(checkSauceSlew(-12.0)<0.01,
-            "maximum negative Sauce remains click-safe on a sustained sample");
-    rydm::BandDynamics low,mid,high;
-    Require(checkSauceSlew(12.0)<0.01 && checkSauceSlew(12.0)<0.01 &&
-            checkSauceSlew(12.0)<0.01,
-            "Full Track LOW/MID/HIGH Sauce paths share click-safe gain smoothing");
+    rydm::BandDynamics individual,low,mid,high;
+    Require(checkSauceSlew(individual,12.0)<0.01,
+            "maximum positive Individual Sauce remains click-safe");
+    rydm::BandDynamics negativeSauce;
+    Require(checkSauceSlew(negativeSauce,-12.0)<0.01,
+            "maximum negative Individual Sauce remains click-safe");
+    Require(checkSauceSlew(low,12.0)<0.01 && checkSauceSlew(mid,12.0)<0.01 &&
+            checkSauceSlew(high,12.0)<0.01,
+            "Full Track LOW/MID/HIGH Sauce paths each remain click-safe");
   }
   {
     const double neutral[rydm::TransferCurve::kParameterCount]={
