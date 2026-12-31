@@ -78,9 +78,6 @@ public:
         mSauceAttack[i]=OnePole(attackTimes[i],sr);
         mSauceRelease[i]=OnePole(releaseTimes[i],sr);
       }
-      mOutputGainAttack=OnePole(0.00035,sr);
-      mOutputGainRetrigger=OnePole(0.0030,sr);
-      mOutputGainRelease=OnePole(0.0250,sr);
     }
     const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
     const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
@@ -173,17 +170,20 @@ public:
     const double attackGain = std::abs(sauceDb) < 1.0e-9
       ? 1.0 : std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
-    const double releaseGain = (mTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
-      ? 1.0 : 1.0 + mTailMask * (mTailGain - 1.0);
+    // A newly detected hit must not inherit attenuation from the previous
+    // note's release. The detector mask rises with the transient envelope, so
+    // it protects the new onset continuously while the old tail mask slews
+    // back to zero; this avoids a hard gain reset and the resulting click.
+    const double effectiveTailMask=mTailMask*(1.0-transientMask);
+    const double releaseGain = (effectiveTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
+      ? 1.0 : 1.0 + effectiveTailMask * (mTailGain - 1.0);
 
-    // Sauce and tail modulation are applied to the audio sample. Smooth their
-    // combined gain independently so large Sauce settings cannot create a
-    // sample-to-sample gain discontinuity (click/pop), in either track mode.
-    const double gainAttackCoeff=(newTransient && mTailMask>0.05)
-      ? mOutputGainRetrigger : mOutputGainAttack;
-    const double gainCoeff=transientGain>mAppliedGain?gainAttackCoeff:mOutputGainRelease;
-    mAppliedGain+=gainCoeff*(transientGain-mAppliedGain);
-    return input*mAppliedGain*releaseGain;
+    // mAttackWeight already applies the selected Sauce attack/release contour.
+    // A second 3 ms gain smoother was blunting every transient, especially
+    // retriggers during an active Bounce tail. Apply this shaped gain directly;
+    // the detector contour and independently slewed tail mask provide
+    // continuity without adding another attack stage.
+    return input*transientGain*releaseGain;
   }
 
   void Reset()
@@ -192,7 +192,6 @@ public:
     mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
     mTailMask = 0.0;
-    mAppliedGain=1.0;
     mSamplesSinceTransient = 1.0e9;
     mTailActive = false;
     mArmed = true;
@@ -205,8 +204,6 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
-  double mOutputGainAttack=0.0, mOutputGainRetrigger=0.0;
-  double mOutputGainRelease=0.0, mAppliedGain=1.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
