@@ -469,20 +469,22 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(bankSelector);
   fullTrackControls.push_back(bankSelector);
 
+  addKnob(kSaturation,"SATURATION",IRECT(1115.f,565.f,1205.f,642.f),fullTrackControls);
+
   for(int band=0;band<3;++band) {
-    const float x=55.f+band*405.f;
-    auto* title=new ITextControl(IRECT(x,540,x+360.f,562),names[band],
+    const float x=55.f+band*375.f;
+    auto* title=new ITextControl(IRECT(x,540,x+330.f,562),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
     const int primaryParams[3]={starts[band],starts[band]+2,starts[band]+4};
     for(int k=0;k<3;++k) {
-      const float left=x+10.f+k*115.f;
+      const float left=x+8.f+k*102.f;
       addKnob(primaryParams[k],primaryNames[k],
-              IRECT(left,565.f,left+92.f,642.f),fullTrackControls);
+              IRECT(left,565.f,left+84.f,642.f),fullTrackControls);
     }
     auto* expander = new BandExpander(
-      IRECT(x+8.f,646.f,x+352.f,674.f),band,
+      IRECT(x+8.f,646.f,x+322.f,674.f),band,
       [expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
@@ -496,9 +498,9 @@ void AttachEditor(IGraphics& g,
       g.AttachControl(control);
       expander->AddAdvancedControl(control,r);
     };
-    addAdvancedShape(starts[band]+1,IRECT(x+8.f,690.f,x+112.f,715.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+120.f,690.f,x+224.f,715.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+232.f,690.f,x+336.f,715.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+8.f,690.f,x+106.f,715.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+112.f,690.f,x+210.f,715.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+216.f,690.f,x+314.f,715.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
