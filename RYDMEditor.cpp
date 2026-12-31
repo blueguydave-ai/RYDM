@@ -145,8 +145,8 @@ public:
       previousX=px; previousY=py;
     }
 
-    double nodeX[5]{},nodeY[5]{}; int nodeCount=0;
-    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount);
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
@@ -188,12 +188,12 @@ public:
     for(int i=0;i<nodeCount;++i) {
       const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
-      if(d2<best) { best=d2; mDragKind=1; mDragIndex=i; }
+      if(d2<best) { best=d2; mDragKind=1; mDragIndex=nodeSlots[i]; }
     }
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[10+i]*2.0-1.0);
       const double px=plot.L+midX*width,py=plot.B-midY*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
       if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
@@ -215,12 +215,14 @@ public:
     }
     const auto values=ReadValues();
     const int point=mDragIndex;
-    const double previousX=point==0?0.0:values[(point-1)*2];
-    double nextX=1.0;
-    if(point<4 && values[(point+1)*2]>1.0e-4)
-      nextX=values[(point+1)*2];
-    const double lower=point==0?0.0:previousX+0.012;
-    const double upper=point==4?1.0:nextX-0.012;
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    int orderedIndex=0;
+    while(orderedIndex<nodeCount && nodeSlots[orderedIndex]!=point) ++orderedIndex;
+    const double previousX=orderedIndex==0?0.0:nodeX[orderedIndex-1];
+    const double nextX=orderedIndex>=nodeCount-1?1.0:nodeX[orderedIndex+1];
+    const double lower=orderedIndex==0?0.0:previousX+0.012;
+    const double upper=orderedIndex>=nodeCount-1?1.0:nextX-0.012;
     const double inputX=ClampRange((x-plot.L)/width,lower,upper);
     // Output points are intentionally not monotonic: downward bends are
     // required for gating/expansion and upward bends for compression.
