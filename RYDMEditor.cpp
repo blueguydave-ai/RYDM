@@ -43,7 +43,7 @@ public:
   void Draw(IGraphics& g) override
   {
     const float panelTop = mRECT.B + 2.f;
-    const float panelBottom = panelTop + 145.f * mProgress;
+    const float panelBottom = panelTop + 115.f * mProgress;
     if (mProgress > 0.001f)
       g.FillRect(IColor(static_cast<int>(82.f * mProgress), 27, 29, 31),
                  IRECT(mRECT.L, panelTop, mRECT.R, panelBottom));
@@ -188,7 +188,7 @@ void AttachEditor(IGraphics& g,
 
   for(int band=0;band<3;++band) {
     const float x=55.f+band*405.f;
-    auto* title=new ITextControl(IRECT(x,425,x+360.f,449),names[band],
+    auto* title=new ITextControl(IRECT(x,480,x+360.f,502),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
@@ -197,11 +197,11 @@ void AttachEditor(IGraphics& g,
     for(int k=0;k<3;++k) {
       const float left=x+10.f+k*115.f;
       addKnob(primaryParams[k],primaryNames[k],
-              IRECT(left,458.f,left+92.f,558.f),fullTrackControls);
+              IRECT(left,505.f,left+92.f,600.f),fullTrackControls);
     }
 
     auto* expander = new BandExpander(
-      IRECT(x+8.f,565.f,x+352.f,595.f), band,
+      IRECT(x+8.f,605.f,x+352.f,633.f), band,
       [&expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && expanders[other]) expanders[other]->Collapse();
@@ -224,12 +224,12 @@ void AttachEditor(IGraphics& g,
     };
 
     addAdvancedKnob(thresholdParams[band],"THRESHOLD",
-                    IRECT(x+18.f,615.f,x+100.f,706.f));
+                    IRECT(x+20.f,642.f,x+105.f,722.f));
     addAdvancedKnob(tensionParams[band],"TENSION",
-                    IRECT(x+112.f,615.f,x+194.f,706.f));
-    addAdvancedShape(starts[band]+1,IRECT(x+205.f,625.f,x+250.f,655.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+205.f,665.f,x+250.f,695.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+260.f,645.f,x+340.f,675.f));
+                    IRECT(x+110.f,642.f,x+195.f,722.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+210.f,642.f,x+340.f,668.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+210.f,675.f,x+340.f,701.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+210.f,708.f,x+340.f,734.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
