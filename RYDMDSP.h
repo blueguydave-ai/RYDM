@@ -309,17 +309,28 @@ public:
     const bool gateInsideRange=levelDb>=TransferCurve::kMinDb &&
       outputY<=1.0e-4 && TransferCurve::IsFloorSegment(inputX,curve);
     bool gateBelowRange=false;
+    double belowRangeGainDb=0.0;
     if(levelDb<TransferCurve::kMinDb) {
       double pointX[5]{},pointY[5]{};
       int pointCount=0;
       TransferCurve::GetPoints(curve,pointX,pointY,pointCount);
       gateBelowRange=pointCount>=2 &&
         pointY[0]<=1.0e-4 && pointY[1]<=1.0e-4;
+      if(pointCount>0) {
+        const double firstInputDb=TransferCurve::kMinDb+
+          pointX[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
+        const double firstOutputDb=TransferCurve::kMinDb+
+          pointY[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
+        // Extend the first anchor's gain offset below the graph range. This
+        // keeps the transfer continuous at -18 dB while preserving unity for
+        // the default (-18,-18) anchor.
+        belowRangeGainDb=Clamp(firstOutputDb-firstInputDb,-96.0,36.0);
+      }
     }
     const bool gateActive=activeSignal && (gateInsideRange||gateBelowRange);
     const double requestedGainDb=gateActive
       ? -96.0 : (levelDb<TransferCurve::kMinDb
-        ? 0.0 : Clamp(outputDb-levelDb,-96.0,36.0));
+        ? belowRangeGainDb : Clamp(outputDb-levelDb,-96.0,36.0));
 
     // Compressor gain reduction is fast and recovery is slower. A gate uses
     // the opposite timing: close gradually to avoid clicks, then open quickly
