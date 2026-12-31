@@ -55,6 +55,8 @@ private:
 
   std::array<std::atomic<float>, RYDMReactor::kSamples> mInputWave {};
   std::array<std::atomic<float>, RYDMReactor::kSamples> mOutputWave {};
+  // Peak-hold input level for Individual, Master, Low, Mid and High envelope views.
+  std::array<std::atomic<float>,5> mCurvePeakDb {};
   std::atomic<unsigned> mWaveWrite {0};
   unsigned mWaveDecimator = 0;
   RYDMReactor* mReactorControl = nullptr;
