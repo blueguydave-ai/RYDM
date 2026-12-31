@@ -20,6 +20,7 @@ enum EParams
   kTension, kLowTension, kMidTension, kHighTension,
 #define RYDM_CURVE_PARAM_BLOCK(prefix) \
   prefix##P1X, prefix##P1Y, prefix##P2X, prefix##P2Y, prefix##P3X, prefix##P3Y, \
+  prefix##P4X, prefix##P4Y, prefix##P5X, prefix##P5Y, \
   prefix##Bend0, prefix##Bend1, prefix##Bend2, prefix##Bend3,
   RYDM_CURVE_PARAM_BLOCK(kIndividualCurve)
   RYDM_CURVE_PARAM_BLOCK(kMasterCurve)
