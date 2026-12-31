@@ -64,7 +64,7 @@ public:
     const double sr = std::max(8000.0, sampleRate);
     if (sr != mSampleRate) {
       mSampleRate = sr;
-      mFastAttack = OnePole(0.0005, sr);
+      mFastAttack = OnePole(0.00012, sr);
       mFastRelease = OnePole(0.025, sr);
       mSlowAttack = OnePole(0.008, sr);
       mSlowRelease = OnePole(0.120, sr);
@@ -72,13 +72,13 @@ public:
       mTailMaskSlew = OnePole(0.0030, sr);
       mThresholdWeightAttack = OnePole(0.0015, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
-      static constexpr double attackTimes[3]={0.00075,0.0025,0.0080};
+      static constexpr double attackTimes[3]={0.00010,0.00035,0.00150};
       static constexpr double releaseTimes[3]={0.025,0.055,0.140};
       for(int i=0;i<3;++i) {
         mSauceAttack[i]=OnePole(attackTimes[i],sr);
         mSauceRelease[i]=OnePole(releaseTimes[i],sr);
       }
-      mOutputGainAttack=OnePole(0.0080,sr);
+      mOutputGainAttack=OnePole(0.00035,sr);
       mOutputGainRelease=OnePole(0.0250,sr);
     }
     const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
@@ -112,7 +112,8 @@ public:
       mTailAge = 0.0;
       // Do not hard-reset the gain. Re-arm smoothly to prevent retrigger clicks.
       mTailGainTarget = 1.0;
-      mEventThresholdWeight = thresholdTarget;
+      const double eventLevelDb=20.0*std::log10(std::max({mFastEnv,linkedMagnitude,1.0e-9}));
+      mEventThresholdWeight = ThresholdWeightDb(eventLevelDb,thresholdDb);
       mArmed = false;
       mSamplesSinceTransient = 0.0;
     }
