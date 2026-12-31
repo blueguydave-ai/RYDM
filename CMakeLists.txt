@@ -20,7 +20,6 @@ iplug_add_plugin(${PROJECT_NAME}
     RYDMTheme.h
     RYDMLayout.h
     RYDMControls.h
-    RYDMCompositing.h
   RESOURCES
     background.jpg
     ${IPLUG2_DIR}/Examples/IPlugControls/resources/fonts/Roboto-Regular.ttf
