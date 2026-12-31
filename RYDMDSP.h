@@ -197,33 +197,69 @@ private:
   bool mTailActive = false, mArmed = true;
 };
 
-// Continuous dynamic contrast control. Negative compresses; positive expands.
-// A single detector drives both channels, preserving stereo image stability.
+// Continuous, level-dependent dynamic-contrast curve.
+// Negative values compress toward the -24 dBFS pivot; positive values
+// expand away from it. The detector follows the processed signal, but the
+// amount is never modulated by Sauce, Bounce, Tail, Threshold or Saturation.
 class DynamicTension
 {
 public:
+  static double OutputLevelDb(double inputLevelDb, double amount)
+  {
+    if (std::abs(amount) < 1.0e-9)
+      return inputLevelDb;
+    constexpr double pivotDb = -24.0;
+    constexpr double halfRangeDb = 48.0;
+    const double normalized = Clamp((inputLevelDb - pivotDb) / halfRangeDb, -1.0, 1.0);
+    const double strength = Clamp(std::abs(amount) / 100.0, 0.0, 1.0);
+    const double exponent = amount < 0.0
+      ? 1.0 + 2.4 * strength
+      : 1.0 / (1.0 + 2.4 * strength);
+    const double shaped = std::copysign(std::pow(std::abs(normalized), exponent), normalized);
+    return pivotDb + halfRangeDb * shaped;
+  }
+
+  static double GainDbForLevel(double inputLevelDb, double amount)
+  {
+    return Clamp(OutputLevelDb(inputLevelDb, amount) - inputLevelDb, -12.0, 12.0);
+  }
+
   double Process(double input, double linkedMagnitude, double sampleRate, double amount)
   {
     const double sr = std::max(8000.0, sampleRate);
     if (sr != mSampleRate) {
       mSampleRate = sr;
-      mAttack = OnePole(0.012, sr);
-      mRelease = OnePole(0.180, sr);
-      mGainSlew = OnePole(0.008, sr);
+      mDetectorAttack = OnePole(0.010, sr);
+      mDetectorRelease = OnePole(0.160, sr);
+      mGainAttack = OnePole(0.008, sr);
+      mGainRelease = OnePole(0.100, sr);
     }
-    const double coeff = linkedMagnitude > mEnvelope ? mAttack : mRelease;
-    mEnvelope += coeff * (linkedMagnitude - mEnvelope);
-    const double levelDb = 20.0 * std::log10(std::max(mEnvelope, 1.0e-7));
-    const double position = Clamp((levelDb + 30.0) / 24.0, -1.0, 1.0);
-    const double gainDb = std::abs(amount) < 1.0e-7 ? 0.0 : Clamp(amount / 100.0, -1.0, 1.0) * 12.0 * position;
-    const double targetGain = std::pow(10.0, gainDb / 20.0);
-    mGain += mGainSlew * (targetGain - mGain);
+    const double magnitude = std::max(0.0, linkedMagnitude);
+    const double power = magnitude * magnitude;
+    const double detectorCoeff = power > mPowerEnvelope ? mDetectorAttack : mDetectorRelease;
+    mPowerEnvelope += detectorCoeff * (power - mPowerEnvelope);
+    const double rmsEnvelope = std::sqrt(std::max(0.0, mPowerEnvelope));
+    const double levelDb = 20.0 * std::log10(std::max(rmsEnvelope, 1.0e-12));
+    const double activity = Clamp((levelDb + 78.0) / 12.0, 0.0, 1.0);
+    const double requestedGainDb = GainDbForLevel(levelDb, amount) * activity;
+    const double targetGain = std::pow(10.0, requestedGainDb / 20.0);
+    const double gainCoeff = targetGain < mGain ? mGainAttack : mGainRelease;
+    mGain += gainCoeff * (targetGain - mGain);
     return input * mGain;
   }
-  void Reset() { mEnvelope = 0.0; mGain = 1.0; }
+
+  void Reset()
+  {
+    mPowerEnvelope = 0.0;
+    mGain = 1.0;
+  }
+
 private:
-  double mSampleRate=0.0, mEnvelope=0.0, mGain=1.0;
-  double mAttack=0.0, mRelease=0.0, mGainSlew=0.0;
+  double mSampleRate = 0.0;
+  double mPowerEnvelope = 0.0;
+  double mGain = 1.0;
+  double mDetectorAttack = 0.0, mDetectorRelease = 0.0;
+  double mGainAttack = 0.0, mGainRelease = 0.0;
 };
 
 // Complementary crossover: low + mid + high reconstructs the input exactly.
