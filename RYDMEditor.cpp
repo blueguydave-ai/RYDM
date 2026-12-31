@@ -60,15 +60,16 @@ void AttachEditor(IGraphics& g,
     group.push_back(c);
   };
 
-  // Individual mode: five evenly spaced controls with response selectors below the first three.
-  addKnob(1, "SAUCE", IRECT(105, 420, 215, 530), individualControls);
-  addKnob(3, "BOUNCE", IRECT(330, 420, 440, 530), individualControls);
-  addKnob(5, "TAIL", IRECT(555, 420, 665, 530), individualControls);
-  addKnob(27, "THRESHOLD", IRECT(780, 420, 890, 530), individualControls);
-  addKnob(8, "SATURATION", IRECT(1005, 420, 1115, 530), individualControls);
-  addShape(2, IRECT(105, 544, 215, 577), individualControls);
-  addShape(4, IRECT(330, 544, 440, 577), individualControls);
-  addShape(6, IRECT(555, 544, 665, 577), individualControls);
+  // Individual mode: six controls across the row; TENSION sits beside Saturation.
+  const int individualParams[6]={kSauce,kBounce,kTail,kThreshold,kSaturation,kTension};
+  const char* individualNames[6]={"SAUCE","BOUNCE","TAIL","THRESHOLD","SATURATION","TENSION"};
+  for(int i=0;i<6;++i) {
+    const float x=40.f+i*200.f;
+    addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
+  }
+  addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
+  addShape(kBounceShape, IRECT(240, 544, 340, 577), individualControls);
+  addShape(kTailShape, IRECT(440, 544, 540, 577), individualControls);
 
   auto* freq = new IVTabSwitchControl(IRECT(330, 625, 890, 661), 7,
                                       {"LOW", "MID", "HIGH", "ALL"},
@@ -80,27 +81,28 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
-  // Full Track: three equal-width bands, each with its own dynamics controls.
-  const int starts[3] = {9, 15, 21};
-  const int thresholdParams[3] = {28, 29, 30};
-  const char* names[3] = {"LOW", "MID", "HIGH"};
-  for (int band = 0; band < 3; ++band) {
-    const float x = 70.f + band * 390.f;
-    auto* title = new ITextControl(IRECT(x, 410, x + 345.f, 444),
-                                   names[band], IText(15.f, kText, "Roboto-Regular"));
-    g.AttachControl(title);
-    fullTrackControls.push_back(title);
-
-    addKnob(starts[band], "SAUCE", IRECT(x + 5.f, 455, x + 85.f, 535), fullTrackControls);
-    addKnob(starts[band] + 2, "BOUNCE", IRECT(x + 90.f, 455, x + 170.f, 535), fullTrackControls);
-    addKnob(starts[band] + 4, "TAIL", IRECT(x + 175.f, 455, x + 255.f, 535), fullTrackControls);
-    addKnob(thresholdParams[band], "THRESHOLD", IRECT(x + 265.f, 455, x + 345.f, 535), fullTrackControls);
-    addShape(starts[band] + 1, IRECT(x + 5.f, 550, x + 85.f, 581), fullTrackControls);
-    addShape(starts[band] + 3, IRECT(x + 90.f, 550, x + 170.f, 581), fullTrackControls);
-    addShape(starts[band] + 5, IRECT(x + 175.f, 550, x + 255.f, 581), fullTrackControls);
+  // Full Track: five independent controls in each frequency band.
+  const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
+  const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
+  const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
+  const char* names[3]={"LOW","MID","HIGH"};
+  const char* knobNames[5]={"SAUCE","BOUNCE","TAIL","THRESHOLD","TENSION"};
+  for(int band=0;band<3;++band) {
+    const float x=70.f+band*390.f;
+    auto* title=new ITextControl(IRECT(x,410,x+345.f,444),names[band],IText(15.f,kText,"Roboto-Regular"));
+    g.AttachControl(title); fullTrackControls.push_back(title);
+    const int params[5]={starts[band],starts[band]+2,starts[band]+4,thresholdParams[band],tensionParams[band]};
+    for(int k=0;k<5;++k) {
+      const float left=x+k*69.f;
+      addKnob(params[k],knobNames[k],IRECT(left,455,left+65.f,520),fullTrackControls);
+    }
+    addShape(starts[band]+1,IRECT(x,535,x+65.f,566),fullTrackControls);
+    addShape(starts[band]+3,IRECT(x+69.f,535,x+134.f,566),fullTrackControls);
+    addShape(starts[band]+5,IRECT(x+138.f,535,x+203.f,566),fullTrackControls);
   }
 
-  addKnob(8, "SATURATION", IRECT(585, 610, 695, 720), fullTrackControls);
+  addKnob(kSaturation,"SATURATION",IRECT(570,625,680,735),fullTrackControls);
+  addKnob(kTension,"GLOBAL TENSION",IRECT(720,625,830,735),fullTrackControls);
 
   auto* fullLabel = new ITextControl(IRECT(70, 653, 370, 681),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
