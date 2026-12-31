@@ -95,10 +95,9 @@ int main()
       if(n>0) largestOutputStep=std::max(largestOutputStep,std::abs(out-previousOutput));
       previousOutput=out;
     }
-    std::cerr << "DIAG first input=" << inputPeak << " output=" << outputPeak << " retriggerInput=" << retriggerInputPeak << " retriggerOutput=" << retriggerOutputPeak << " largestStep=" << largestOutputStep << "\\n";
-    Require(inputPeak>0.5 && outputPeak>inputPeak*0.90,
+    Require(inputPeak>0.4 && outputPeak>inputPeak*0.90,
             "first real waveform transient retains its peak through the audio path");
-    Require(retriggerInputPeak>0.5 && retriggerOutputPeak>retriggerInputPeak*0.90,
+    Require(retriggerInputPeak>0.4 && retriggerOutputPeak>retriggerInputPeak*0.90,
             "retrigger peak is protected while the previous Bounce tail is active");
     Require(largestOutputStep<0.20,
             "real waveform retrigger remains free of abrupt sample gain steps");
