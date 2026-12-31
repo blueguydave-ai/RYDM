@@ -105,12 +105,13 @@ private:
 class TransferCurveControl final : public IControl
 {
 public:
-  TransferCurveControl(const IRECT& bounds,int parameterBase,const char* label)
+  TransferCurveControl(const IRECT& bounds,int parameterBase,const char* label,
+                        const std::atomic<float>* peakDb=nullptr)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
                      parameterBase+4,parameterBase+5,parameterBase+6,parameterBase+7,
                      parameterBase+8,parameterBase+9,parameterBase+10,parameterBase+11,
                      parameterBase+12,parameterBase+13}),
-    mLabel(label?label:"CURVE")
+    mLabel(label?label:"CURVE"),mPeakDb(peakDb)
   {
     SetTooltip("Drag points to set input/output levels. Drag segment handles to bend the curve. Right-click to reset.");
   }
@@ -136,14 +137,25 @@ public:
     const auto values=ReadValues();
     const double firstY=rydm::TransferCurve::Evaluate(0.0,values.data());
     float previousX=plot.L,previousY=plot.B-static_cast<float>(firstY)*height;
-    for(int i=1;i<=64;++i) {
-      const double x=static_cast<double>(i)/64.0;
+    for(int i=1;i<=96;++i) {
+      const double x=static_cast<double>(i)/96.0;
       const double y=rydm::TransferCurve::Evaluate(x,values.data());
       const float px=plot.L+static_cast<float>(x)*width;
       const float py=plot.B-static_cast<float>(y)*height;
+      // Filled area is deliberately below the transfer contour, never above it.
+      g.FillRect(IColor(34,225,112,70),IRECT(previousX,previousY,px,plot.B));
       g.DrawLine(kOrange,previousX,previousY,px,py,nullptr,1.8f);
       previousX=px; previousY=py;
     }
+    const float peakDb=mPeakDb?mPeakDb->load(std::memory_order_relaxed):-96.0f;
+    const float peakX=plot.L+static_cast<float>(std::max(0.0,std::min(1.0,
+      (static_cast<double>(peakDb)+18.0)/27.0)))*width;
+    g.FillRect(IColor(42,220,220,220),IRECT(plot.L,plot.T,peakX,plot.B));
+    g.DrawLine(IColor(255,225,225,225),peakX,plot.T,peakX,plot.B,nullptr,1.2f);
+    char peakText[40];
+    std::snprintf(peakText,sizeof(peakText),"INPUT PEAK  %.1f dB",peakDb);
+    g.DrawText(IText(8.f,kText,"Roboto-Regular",EAlign::Far),peakText,
+               IRECT(plot.R-145.f,plot.T+2.f,plot.R-3.f,plot.T+14.f));
 
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
@@ -271,6 +283,7 @@ private:
   }
 
   std::string mLabel;
+  const std::atomic<float>* mPeakDb=nullptr;
   int mDragKind=0; // 1 = anchor point, 2 = segment bend handle
   int mDragIndex=0;
   double mMouseDownY=0.0,mInitialValue=0.5;
@@ -336,6 +349,7 @@ void AttachEditor(IGraphics& g,
                   const std::atomic<float>* inputWave,
                   const std::atomic<float>* outputWave,
                   const std::atomic<unsigned>* waveWrite,
+                  const std::atomic<float>* curvePeakDb,
                   std::vector<IControl*>& individualControls,
                   std::vector<IControl*>& fullTrackControls)
 {
@@ -426,7 +440,7 @@ void AttachEditor(IGraphics& g,
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
-      IRECT(60,382,1218,550),curveStarts[bank],curveLabels[bank]);
+      IRECT(60,382,1218,550),curveStarts[bank],curveLabels[bank],&curvePeakDb[bank==3?1:bank+2]);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
