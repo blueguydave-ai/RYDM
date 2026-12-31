@@ -276,6 +276,36 @@ private:
   double mMouseDownY=0.0,mInitialValue=0.5;
 };
 
+class EnvelopeSelectorControl final : public IControl
+{
+public:
+  EnvelopeSelectorControl(const IRECT& bounds,const std::array<IControl*,4>& banks)
+  : IControl(bounds),mBanks(banks) {}
+  void Draw(IGraphics& g) override
+  {
+    static const char* labels[4]={"LOW","MID","HIGH","MASTER"};
+    const float w=(mRECT.R-mRECT.L)/4.f;
+    for(int i=0;i<4;++i) {
+      const IRECT r(mRECT.L+i*w+2.f,mRECT.T,mRECT.L+(i+1)*w-2.f,mRECT.B);
+      g.FillRect(i==mSelected?kOrange:IColor(205,30,33,36),r);
+      g.DrawRect(i==mSelected?IColor(255,228,142,105):IColor(120,105,109,113),r,nullptr,0.8f);
+      g.DrawText(IText(9.f,i==mSelected?IColor(255,20,20,20):kText,"Roboto-Regular",EAlign::Center),
+                 labels[i],r);
+    }
+  }
+  void OnMouseDown(float x,float,const IMouseMod&) override
+  {
+    const float w=(mRECT.R-mRECT.L)/4.f;
+    const int selected=static_cast<int>(std::max(0.f,std::min(3.f,(x-mRECT.L)/w)));
+    mSelected=selected;
+    for(int i=0;i<4;++i) if(mBanks[i]) mBanks[i]->Hide(i!=mSelected);
+    SetDirty(false);
+  }
+private:
+  std::array<IControl*,4> mBanks{};
+  int mSelected=0;
+};
+
 class TransientTailGlyph final : public IControl
 {
 public:
@@ -357,11 +387,11 @@ void AttachEditor(IGraphics& g,
   const int individualParams[5]={kSauce,kBounce,kTail,kThreshold,kSaturation};
   const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","THRESHOLD","SATURATION"};
   for(int i=0;i<5;++i) {
-    const float x=40.f+i*200.f;
+    const float x=40.f+i*130.f;
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
   auto* individualCurve=new TransferCurveControl(
-    IRECT(1030,416,1218,542),kIndividualCurveP1X,"INDIVIDUAL TRANSFER");
+    IRECT(700,410,1218,665),kIndividualCurveP1X,"INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)");
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
@@ -378,42 +408,47 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
-  // Full Track: three primary controls per band. Threshold, the band curve,
-  // and response selectors live in a clear, single-open advanced accordion.
+  // Full Track uses one large shared envelope editor. The selector switches
+  // the parameter bank being edited; each band and the master retain separate
+  // transfer curves in the DSP.
   const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
-  const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
   const char* names[3]={"LOW","MID","HIGH"};
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
-  auto expanders=std::make_shared<std::array<BandExpander*,3>>();
-
-  auto* fullLabel = new ITextControl(IRECT(70, 392, 430, 420),
+  auto* fullLabel = new ITextControl(IRECT(70, 350, 430, 372),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
                                      IText(10.f, kMuted, "Roboto-Regular"));
   g.AttachControl(fullLabel);
   fullTrackControls.push_back(fullLabel);
 
-  addKnob(kSaturation,"SATURATION",IRECT(945,382,1030,472),fullTrackControls);
-  auto* globalCurve=new TransferCurveControl(
-    IRECT(1040,378,1218,472),kMasterCurveP1X,"GLOBAL TRANSFER");
-  g.AttachControl(globalCurve);
-  fullTrackControls.push_back(globalCurve);
+  const int curveStarts[4]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X,kMasterCurveP1X};
+  const char* curveLabels[4]={"LOW TRANSFER","MID TRANSFER","HIGH TRANSFER","MASTER TRANSFER"};
+  std::array<IControl*,4> curveBanks{};
+  for(int bank=0;bank<4;++bank) {
+    auto* curve=new TransferCurveControl(
+      IRECT(60,382,1218,550),curveStarts[bank],curveLabels[bank]);
+    g.AttachControl(curve);
+    curveBanks[static_cast<size_t>(bank)]=curve;
+    fullTrackControls.push_back(curve);
+    if(bank!=0) curve->Hide(true);
+  }
+  auto* bankSelector=new EnvelopeSelectorControl(IRECT(60,354,1218,378),curveBanks);
+  g.AttachControl(bankSelector);
+  fullTrackControls.push_back(bankSelector);
 
   for(int band=0;band<3;++band) {
     const float x=55.f+band*405.f;
-    auto* title=new ITextControl(IRECT(x,480,x+360.f,502),names[band],
+    auto* title=new ITextControl(IRECT(x,555,x+360.f,577),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
-
     const int primaryParams[3]={starts[band],starts[band]+2,starts[band]+4};
     for(int k=0;k<3;++k) {
       const float left=x+10.f+k*115.f;
       addKnob(primaryParams[k],primaryNames[k],
-              IRECT(left,505.f,left+92.f,600.f),fullTrackControls);
+              IRECT(left,580.f,left+92.f,665.f),fullTrackControls);
     }
-
     auto* expander = new BandExpander(
-      IRECT(x+8.f,605.f,x+352.f,633.f), band,
+      IRECT(x+8.f,670.f,x+352.f,698.f),band,
       [expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
@@ -422,27 +457,14 @@ void AttachEditor(IGraphics& g,
     g.AttachControl(expander);
     fullTrackControls.push_back(expander);
 
-    auto addAdvancedKnob = [&](int param,const char* label,const IRECT& r) {
-      auto* c = new IVKnobControl(r,param,label,KnobStyle(),false,false);
-      g.AttachControl(c);
-      expander->AddAdvancedControl(c,r);
-    };
     auto addAdvancedShape = [&](int param,const IRECT& r) {
-      auto* c = new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",TabStyle());
-      g.AttachControl(c);
-      expander->AddAdvancedControl(c,r);
+      auto* control=new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",TabStyle());
+      g.AttachControl(control);
+      expander->AddAdvancedControl(control,r);
     };
-
-    addAdvancedKnob(thresholdParams[band],"THRESHOLD",
-                    IRECT(x+8.f,650.f,x+92.f,730.f));
-    const int curveStarts[3]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
-    const IRECT curveRect(x+98.f,648.f,x+226.f,733.f);
-    auto* bandCurve=new TransferCurveControl(curveRect,curveStarts[band],"BAND TRANSFER");
-    g.AttachControl(bandCurve);
-    expander->AddAdvancedControl(bandCurve,curveRect);
-    addAdvancedShape(starts[band]+1,IRECT(x+235.f,648.f,x+342.f,673.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+235.f,678.f,x+342.f,703.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+235.f,708.f,x+342.f,733.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+8.f,714.f,x+112.f,739.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+120.f,714.f,x+224.f,739.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+232.f,714.f,x+336.f,739.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
