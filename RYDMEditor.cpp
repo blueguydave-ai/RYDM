@@ -182,7 +182,7 @@ public:
         static const char* typeLabels[5]={"SINGLE","DOUBLE","HOLD","STAIRS","SMOOTH STAIRS"};
         g.DrawText(IText(6.f,kOrange,"Roboto-Regular",EAlign::Center),
                    typeLabels[std::max(0,std::min(4,curveType))],
-                   IRECT(hx-28.f,hy+5.f,hx+28.f,hy+14.f));
+                   IRECT(hx-38.f,hy+5.f,hx+38.f,hy+14.f));
       }
     }
     for(int i=0;i<nodeCount;++i) {
