@@ -4,9 +4,8 @@
 
 namespace rydm_ui {
 
-// A shared palette for the vector controls. Frames are deliberately disabled:
-// the previous default iPlug style drew a rectangle around every control,
-// creating the boxed/overlapping appearance in the first editor build.
+// Controls use transparent bounds: the rotary hardware should read as an
+// isolated object over the artwork, never as a widget sitting in a black tile.
 inline iplug::igraphics::IVStyle KnobStyle()
 {
   using namespace iplug::igraphics;
@@ -16,21 +15,21 @@ inline iplug::igraphics::IVStyle KnobStyle()
   s.drawFrame = false;
   s.drawShadows = true;
   s.emboss = false;
-  s.roundness = 0.35f;
-  s.widgetFrac = 0.72f;
+  s.roundness = 0.5f;
+  s.widgetFrac = 0.78f;
   s.labelOrientation = EOrientation::North;
   s.labelText = IText(11.f, kText, "Roboto-Regular");
   s.valueText = IText(10.f, kMuted, "Roboto-Regular");
   s.colorSpec = IVColorSpec({
-    IColor(255, 18, 19, 21),  // background / knob face
-    IColor(255, 145, 148, 151), // inactive
-    IColor(255, 190, 82, 43), // active
-    IColor(0, 0, 0, 0),       // no rectangular frame
-    IColor(255, 226, 119, 72),// hover
-    IColor(170, 0, 0, 0),     // contact shadow
-    IColor(255, 50, 52, 55),
-    IColor(255, 88, 89, 91),
-    IColor(255, 190, 82, 43)
+    IColor(0, 0, 0, 0),          // transparent control bounds: no black square
+    IColor(255, 31, 33, 36),     // matte graphite knob face
+    IColor(255, 190, 82, 43),    // burnt-orange active indicator
+    IColor(110, 205, 208, 211),  // restrained metallic edge
+    IColor(255, 224, 119, 76),   // brighter interaction state
+    IColor(150, 0, 0, 0),        // tight contact shadow
+    IColor(255, 45, 47, 50),     // outer bevel / edge shade
+    IColor(255, 17, 18, 20),     // recessed inner edge
+    IColor(255, 190, 82, 43)     // orange accent
   });
   return s;
 }
@@ -44,16 +43,17 @@ inline iplug::igraphics::IVStyle TabStyle()
   s.drawFrame = false;
   s.drawShadows = false;
   s.emboss = false;
-  s.roundness = 0.45f;
+  s.roundness = 0.5f;
+  s.valueText = IText(10.f, kText, "Roboto-Regular");
   s.colorSpec = IVColorSpec({
-    IColor(255, 20, 21, 23),
-    IColor(255, 132, 135, 139),
-    IColor(255, 190, 82, 43),
+    IColor(0, 0, 0, 0),           // transparent control bounds
+    IColor(235, 35, 37, 40),      // smoked-charcoal inactive segment
+    IColor(255, 190, 82, 43),    // burnt-orange selected segment
+    IColor(90, 190, 193, 197),   // faint segment separation
+    IColor(255, 220, 112, 70),   // hover
     IColor(0, 0, 0, 0),
-    IColor(255, 220, 112, 70),
-    IColor(0, 0, 0, 0),
-    IColor(255, 40, 41, 43),
-    IColor(255, 58, 59, 61),
+    IColor(255, 45, 47, 50),
+    IColor(255, 25, 27, 29),
     IColor(255, 190, 82, 43)
   });
   return s;
