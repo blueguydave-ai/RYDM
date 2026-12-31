@@ -65,7 +65,7 @@ private:
     }
     SetAnimation([this](IControl* caller) {
       const double raw = caller->GetAnimationProgress();
-      const float t = static_cast<float>(Clamp(raw, 0.0, 1.0));
+      const float t = static_cast<float>(std::max(0.0, std::min(1.0, raw)));
       mProgress = mStartProgress + (mTargetProgress - mStartProgress) * t;
       for (size_t i = 0; i < mAdvanced.size(); ++i) {
         if (!mAdvanced[i]) continue;
