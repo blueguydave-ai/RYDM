@@ -173,6 +173,20 @@ int main()
     }
     Require(compressedGain<neutralGain*0.95,
             "moving the graph threshold/ratio changes actual DSP output gain");
+    double gated[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
+      0.50,0.50,0.50,0.50,0.50,0.50,0.50,0.50
+    };
+    rydm::DynamicTransferCurve defaultQuietProcessor, gateProcessor;
+    double quietGain=1.0, gateGain=1.0;
+    for(int n=0;n<24000;++n) {
+      quietGain=defaultQuietProcessor.Process(0.05,48000.0,neutral);
+      gateGain=gateProcessor.Process(0.05,48000.0,gated);
+    }
+    Require(quietGain>0.95,
+            "default curve preserves material below the displayed input range");
+    Require(gateGain<0.001,
+            "a flat transfer segment at the graph floor hard-gates quiet material");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
