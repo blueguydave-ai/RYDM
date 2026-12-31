@@ -96,43 +96,56 @@ int main()
   }
   {
     const double neutral[rydm::TransferCurve::kParameterCount]={
-      0.25,0.25,0.50,0.50,0.75,0.75,0.50,0.50,0.50,0.50
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
-    for(int i=0;i<=100;++i) {
-      const double x=static_cast<double>(i)/100.0;
-      Require(std::abs(rydm::TransferCurve::Evaluate(x,neutral)-x)<1.0e-10,
-              "default transfer curve is an exact 1:1 diagonal");
-    }
+    Require(std::abs(rydm::TransferCurve::Evaluate(0.0,neutral)-0.0)<1.0e-10 &&
+            std::abs(rydm::TransferCurve::Evaluate(2.0/3.0,neutral)-2.0/3.0)<1.0e-10 &&
+            std::abs(rydm::TransferCurve::Evaluate(1.0,neutral)-2.0/3.0)<1.0e-10,
+            "default envelope anchors are -18/-18, 0/0 and +9/0 dB");
     const double compressed[rydm::TransferCurve::kParameterCount]={
-      0.25,0.34,0.50,0.58,0.75,0.68,0.50,0.50,0.50,0.50
+      0.0,0.0,0.50,0.50,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
     const double expanded[rydm::TransferCurve::kParameterCount]={
-      0.25,0.15,0.50,0.50,0.75,0.88,0.50,0.50,0.50,0.50
+      0.0,0.0,0.50,0.10,1.0,1.0,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
     const double quietX=0.25,loudX=0.85;
     const double compressedQuiet=rydm::TransferCurve::Evaluate(quietX,compressed);
     const double compressedLoud=rydm::TransferCurve::Evaluate(loudX,compressed);
     const double expandedQuiet=rydm::TransferCurve::Evaluate(quietX,expanded);
     const double expandedLoud=rydm::TransferCurve::Evaluate(loudX,expanded);
-    Require(compressedQuiet>quietX&&compressedLoud<loudX&&
-            (compressedLoud-compressedQuiet)<(loudX-quietX),
-            "transfer curve can compress the input/output level range");
-    Require(expandedQuiet<quietX&&expandedLoud>loudX&&
-            (expandedLoud-expandedQuiet)>(loudX-quietX),
-            "transfer curve can expand the input/output level range");
+    Require((compressedLoud-compressedQuiet)<(loudX-quietX),
+            "post-threshold curve can compress the input/output level range");
+    Require((expandedLoud-expandedQuiet)>(loudX-quietX),
+            "curve can expand the input/output level range");
 
     double bentUp[rydm::TransferCurve::kParameterCount]={
-      0.25,0.25,0.50,0.50,0.75,0.75,1.0,0.50,0.50,0.50
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,1.0,0.50,0.50,0.50
     };
     double bentDown[rydm::TransferCurve::kParameterCount]={
-      0.25,0.25,0.50,0.50,0.75,0.75,0.0,0.50,0.50,0.50
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.0,0.50,0.50,0.50
     };
-    const double segmentMid=0.125;
+    const double segmentMid=1.0/3.0;
     Require(rydm::TransferCurve::Evaluate(segmentMid,bentUp)>
             rydm::TransferCurve::Evaluate(segmentMid,neutral)&&
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
+
+    // Optional anchors are inserted in input order even when added out of order.
+    double added[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.30,0.20,0.45,0.40,0.50,0.50,0.50,0.50
+    };
+    double px[5]{},py[5]{}; int pointCount=0;
+    rydm::TransferCurve::GetPoints(added,px,py,pointCount);
+    Require(pointCount==5 && px[0]<px[1] && px[1]<px[2] &&
+            px[2]<px[3] && px[3]<px[4],
+            "optional points are sorted into input-level order");
 
     rydm::DynamicTransferCurve processor;
     Require(std::abs(processor.Process(0.0,48000.0,neutral)-1.0)<1.0e-12,
