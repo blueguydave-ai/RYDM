@@ -174,7 +174,7 @@ public:
       ? 1.0 : std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
     const double releaseGain = (mTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
-      ? 1.0 : 1.0 + mTailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
+      ? 1.0 : 1.0 + mTailMask * (mTailGain - 1.0);
 
     // Sauce and tail modulation are applied to the audio sample. Smooth their
     // combined gain independently so large Sauce settings cannot create a
