@@ -227,6 +227,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
     const double linkedWet=std::max(std::abs(delayedWet[0]),
                                     nOutChans>1?std::abs(delayedWet[1]):0.0);
+    updatePeak(fullTrack?1:0,linkedWet);
     const double overallGain=fullTrack
       ? mMasterCurve.Process(linkedWet,sr,&mSmooth[kMasterCurveP1X])
       : mIndividualCurve.Process(linkedWet,sr,&mSmooth[kIndividualCurveP1X]);
