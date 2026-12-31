@@ -75,7 +75,7 @@ RYDM::RYDM(const InstanceInfo& info)
     mIndividualControls.clear();
     mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
-                          &mWaveWrite, mIndividualControls, mFullTrackControls);
+                          &mWaveWrite, mCurvePeakDb.data(), mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
   };
 #endif
@@ -93,6 +93,7 @@ void RYDM::OnReset()
   mLimiter = RYDMLookaheadLimiter{};
   for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
   for(auto& v : mOutputWave) v.store(0.0f,std::memory_order_relaxed);
+  for(auto& v : mCurvePeakDb) v.store(-96.0f,std::memory_order_relaxed);
   mWaveWrite.store(0,std::memory_order_relaxed);
   mWaveDecimator=0;
 }
