@@ -47,7 +47,8 @@ public:
   }
   void Draw(IGraphics& g) override
   {
-    const IRECT panel(mRECT.L,mRECT.B+2.f,mRECT.R,mRECT.B+122.f*mProgress);
+    const float panelTop=mRECT.B+2.f;
+    const IRECT panel(mRECT.L,panelTop,mRECT.R,panelTop+120.f*mProgress);
     if(mProgress>0.001f) {
       g.FillRect(IColor(static_cast<int>(88.f*mProgress),25,27,30),panel);
       g.DrawRect(IColor(static_cast<int>(80.f*mProgress),190,82,43),panel,nullptr,1.f);
