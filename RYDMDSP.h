@@ -229,19 +229,49 @@ public:
       x[i]=Clamp(x[i],x[i-1]+0.001,1.0-(count-1-i)*0.001);
   }
 
-  static double SegmentValue(double u,double y0,double y1,double bend)
+  static double SegmentValue(double u,double y0,double y1,double bend,int curveType=0)
   {
-    // Monotonic quadratic bow. Curvature is proportional to the segment's
-    // vertical span, so shallow segments cannot produce huge overshoots.
-    // The 0.24 bound keeps the derivative in the same direction throughout
-    // the segment while still giving a clearly visible convex/concave bend.
     u=Clamp(u,0.0,1.0);
     bend=Clamp(bend,-1.0,1.0);
     if(u<=0.0) return Clamp(y0,0.0,1.0);
     if(u>=1.0) return Clamp(y1,0.0,1.0);
-    const double linear=y0+(y1-y0)*u;
-    const double bow=bend*0.24*std::abs(y1-y0)*4.0*u*(1.0-u);
-    return Clamp(linear+bow,0.0,1.0);
+
+    double shaped=u;
+    switch(curveType) {
+      case 1: { // Double Curve: smooth S transition with adjustable steepness.
+        const double exponent=2.0+6.0*std::abs(bend);
+        const double a=std::pow(u,exponent);
+        const double b=std::pow(1.0-u,exponent);
+        shaped=a/std::max(1.0e-12,a+b);
+        break;
+      }
+      case 2: // Hold: retain the first value until the next anchor.
+        shaped=0.0;
+        break;
+      case 3: { // Stairs: discrete steps; handle controls the step count.
+        const int steps=2+static_cast<int>(std::round(std::abs(bend)*10.0));
+        shaped=std::floor(u*steps)/static_cast<double>(steps);
+        break;
+      }
+      case 4: { // Smooth Stairs: short smooth transitions followed by holds.
+        const int steps=2+static_cast<int>(std::round(std::abs(bend)*10.0));
+        const double phase=u*steps;
+        const int step=std::min(steps-1,static_cast<int>(std::floor(phase)));
+        const double fraction=phase-step;
+        const double transition=0.20;
+        const double t=Clamp(fraction/transition,0.0,1.0);
+        const double eased=t*t*(3.0-2.0*t);
+        shaped=(step+eased)/static_cast<double>(steps);
+        break;
+      }
+      default: { // Single Curve: bounded convex/concave bend, never overshoots.
+        const double linear=u;
+        const double bow=bend*0.24*4.0*u*(1.0-u);
+        shaped=Clamp(linear+bow,0.0,1.0);
+        break;
+      }
+    }
+    return Clamp(y0+(y1-y0)*shaped,0.0,1.0);
   }
 
   static double Evaluate(double input,const double* p)
@@ -254,8 +284,10 @@ public:
     while(segment<count-2 && value>x[segment+1]) ++segment;
     const double span=std::max(1.0e-9,x[segment+1]-x[segment]);
     const double u=Clamp((value-x[segment])/span,0.0,1.0);
-    const double bend=Clamp(p[10+std::min(segment,3)]*2.0-1.0,-1.0,1.0);
-    return SegmentValue(u,y[segment],y[segment+1],bend);
+    const int slot=std::min(segment,3);
+    const double bend=Clamp(p[10+slot]*2.0-1.0,-1.0,1.0);
+    const int curveType=static_cast<int>(std::round(Clamp(p[14+slot],0.0,4.0)));
+    return SegmentValue(u,y[segment],y[segment+1],bend,curveType);
   }
 
   static bool IsFloorSegment(double input,const double* p)
@@ -264,8 +296,9 @@ public:
     GetPoints(p,x,y,count);
     const double value=Clamp(input,0.0,1.0);
     for(int i=0;i<count-1;++i) {
-      if(value>=x[i] && value<=x[i+1] &&
-         y[i]<=1.0e-4 && y[i+1]<=1.0e-4)
+      const int curveType=static_cast<int>(std::round(Clamp(p[14+std::min(i,3)],0.0,4.0)));
+      if(value>=x[i] && value<=x[i+1] && y[i]<=1.0e-4 &&
+         (y[i+1]<=1.0e-4 || curveType==2))
         return true;
     }
     return false;
@@ -314,8 +347,9 @@ public:
       double pointX[5]{},pointY[5]{};
       int pointCount=0;
       TransferCurve::GetPoints(curve,pointX,pointY,pointCount);
-      gateBelowRange=pointCount>=2 &&
-        pointY[0]<=1.0e-4 && pointY[1]<=1.0e-4;
+      const int firstCurveType=static_cast<int>(std::round(Clamp(curve[14],0.0,4.0)));
+      gateBelowRange=pointCount>=2 && pointY[0]<=1.0e-4 &&
+        (pointY[1]<=1.0e-4 || firstCurveType==2);
       if(pointCount>0) {
         const double firstInputDb=TransferCurve::kMinDb+
           pointX[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
