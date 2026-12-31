@@ -49,9 +49,11 @@ RYDM::RYDM(const InstanceInfo& info)
   }
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const char* curveNames[5]={"Individual Curve","Global Curve","Low Curve","Mid Curve","High Curve"};
-  const char* curveFields[10]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
-                               "Point 3 Input","Point 3 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
-  const double curveDefaults[10]={2.0/3.0,2.0/3.0,0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50};
+  const char* curveFields[14]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
+                               "Point 3 Input","Point 3 Output","Point 4 Input","Point 4 Output",
+                               "Point 5 Input","Point 5 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
+  const double curveDefaults[14]={0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+                                  0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50};
   for(int c=0;c<5;++c) {
     for(int p=0;p<rydm::TransferCurve::kParameterCount;++p) {
       const std::string name=std::string(curveNames[c])+" "+curveFields[p];
