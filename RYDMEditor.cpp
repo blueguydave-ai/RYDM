@@ -431,7 +431,7 @@ void AttachEditor(IGraphics& g,
   addShape(kBounceShape, IRECT(240, 544, 340, 577), individualControls);
   addShape(kTailShape, IRECT(440, 544, 540, 577), individualControls);
 
-  auto* freq = new IVTabSwitchControl(IRECT(330, 625, 890, 661), 7,
+  auto* freq = new IVTabSwitchControl(IRECT(40, 675, 660, 708), 7,
                                       {"LOW", "MID", "HIGH", "ALL"},
                                       "", TabStyle());
   g.AttachControl(freq);
@@ -448,12 +448,6 @@ void AttachEditor(IGraphics& g,
   const char* names[3]={"LOW","MID","HIGH"};
   auto expanders=std::make_shared<std::array<BandExpander*,3>>();
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
-  auto* fullLabel = new ITextControl(IRECT(70, 350, 430, 372),
-                                     "FULL TRACK  /  THREE-BAND CONTROL",
-                                     IText(10.f, kMuted, "Roboto-Regular"));
-  g.AttachControl(fullLabel);
-  fullTrackControls.push_back(fullLabel);
-
   const int curveStarts[4]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X,kMasterCurveP1X};
   const char* curveLabels[4]={"LOW TRANSFER","MID TRANSFER","HIGH TRANSFER","MASTER TRANSFER"};
   std::array<IControl*,4> curveBanks{};
