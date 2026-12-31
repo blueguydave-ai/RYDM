@@ -435,7 +435,8 @@ void AttachEditor(IGraphics& g,
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
   auto* individualCurve=new TransferCurveControl(
-    IRECT(700,410,1218,665),kIndividualCurveP1X,"INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)");
+    IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,
+    "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0]);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
