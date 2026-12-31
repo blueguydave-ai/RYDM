@@ -37,6 +37,16 @@ int main()
             "zero Bounce remains neutral");
   }
   {
+    const double quiet = rydm::BandDynamics::ThresholdWeightDb(-48.0, -36.0);
+    const double threshold = rydm::BandDynamics::ThresholdWeightDb(-36.0, -36.0);
+    const double loud = rydm::BandDynamics::ThresholdWeightDb(-12.0, -36.0);
+    Require(quiet < threshold && threshold < loud,
+            "threshold progressively increases effect strength with level");
+    Require(rydm::BandDynamics::ThresholdWeightDb(-60.0, -36.0) == 0.0 &&
+            rydm::BandDynamics::ThresholdWeightDb(0.0, -36.0) == 1.0,
+            "threshold soft knee has quiet and loud end-stops");
+  }
+  {
     rydm::BandDynamics low, mid, high;
     double lowOut=0.0, midOut=0.0, highOut=0.0;
     for(int n=0;n<24000;++n) {
