@@ -197,10 +197,10 @@ private:
   bool mTailActive = false, mArmed = true;
 };
 
-// Continuous, level-dependent dynamic-contrast curve.
-// Negative values compress toward the -24 dBFS pivot; positive values
-// expand away from it. The detector follows the processed signal, but the
-// amount is never modulated by Sauce, Bounce, Tail, Threshold or Saturation.
+// Dynamic contrast processor with a soft knee and slow loudness-centering.
+// Negative values compress level differences; positive values expand them.
+// A slow gain-mean tracker prevents the control from acting like a simple
+// output-volume knob while preserving short-term level contrast.
 class DynamicTension
 {
 public:
@@ -208,22 +208,26 @@ public:
   {
     if (std::abs(amount) < 1.0e-9)
       return inputLevelDb;
+
     constexpr double pivotDb = -24.0;
-    constexpr double halfRangeDb = 48.0;
-    const double normalized = Clamp((inputLevelDb - pivotDb) / halfRangeDb, -1.0, 1.0);
+    constexpr double kneeDb = 9.0;
+    const double delta = inputLevelDb - pivotDb;
+    const double distance = std::abs(delta);
     const double strength = Clamp(std::abs(amount) / 100.0, 0.0, 1.0);
-    const double exponent = amount < 0.0
-      ? 1.0 + 2.4 * strength
-      : 1.0 / (1.0 + 2.4 * strength);
-    const double shaped = std::copysign(std::pow(std::abs(normalized), exponent), normalized);
-    return pivotDb + halfRangeDb * shaped;
+    const double ratio = amount < 0.0
+      ? 1.0 + 5.0 * strength   // up to 6:1 compression
+      : 1.0 + 3.0 * strength;  // up to 4:1 expansion
+    const double shapedDelta = amount < 0.0 ? delta / ratio : delta * ratio;
+    const double kneePosition = Clamp((distance - kneeDb * 0.5) / kneeDb, 0.0, 1.0);
+    const double knee = kneePosition * kneePosition * (3.0 - 2.0 * kneePosition);
+    return pivotDb + delta + (shapedDelta - delta) * knee;
   }
 
   static double GainDbForLevel(double inputLevelDb, double amount)
   {
-    const double activity = Clamp((inputLevelDb + 78.0) / 12.0, 0.0, 1.0);
+    const double activity = Clamp((inputLevelDb + 84.0) / 12.0, 0.0, 1.0);
     return Clamp((OutputLevelDb(inputLevelDb, amount) - inputLevelDb) * activity,
-                 -12.0, 12.0);
+                 -24.0, 24.0);
   }
 
   double Process(double input, double linkedMagnitude, double sampleRate, double amount)
@@ -231,36 +235,45 @@ public:
     const double sr = std::max(8000.0, sampleRate);
     if (sr != mSampleRate) {
       mSampleRate = sr;
-      mDetectorAttack = OnePole(0.010, sr);
-      mDetectorRelease = OnePole(0.160, sr);
-      mGainAttack = OnePole(0.008, sr);
-      mGainRelease = OnePole(0.100, sr);
+      mDetectorAttack = OnePole(0.002, sr);
+      mDetectorRelease = OnePole(0.120, sr);
+      mGainAttack = OnePole(0.003, sr);
+      mGainRelease = OnePole(0.080, sr);
+      mGainMeanCoeff = OnePole(2.0, sr);
     }
+
     const double magnitude = std::max(0.0, linkedMagnitude);
     const double power = magnitude * magnitude;
     const double detectorCoeff = power > mPowerEnvelope ? mDetectorAttack : mDetectorRelease;
     mPowerEnvelope += detectorCoeff * (power - mPowerEnvelope);
     const double rmsEnvelope = std::sqrt(std::max(0.0, mPowerEnvelope));
     const double levelDb = 20.0 * std::log10(std::max(rmsEnvelope, 1.0e-12));
+
     const double requestedGainDb = GainDbForLevel(levelDb, amount);
-    const double targetGain = std::pow(10.0, requestedGainDb / 20.0);
-    const double gainCoeff = targetGain < mGain ? mGainAttack : mGainRelease;
-    mGain += gainCoeff * (targetGain - mGain);
-    return input * mGain;
+    const double gainCoeff = requestedGainDb < mGainDb ? mGainAttack : mGainRelease;
+    mGainDb += gainCoeff * (requestedGainDb - mGainDb);
+
+    // Track the long-term mean correction in dB and remove it from the
+    // instantaneous correction. This keeps average loudness centred while
+    // allowing louder and quieter passages to move in opposite directions.
+    mGainMeanDb += mGainMeanCoeff * (mGainDb - mGainMeanDb);
+    const double compensatedGain = std::pow(10.0, (mGainDb - mGainMeanDb) / 20.0);
+    return input * compensatedGain;
   }
 
   void Reset()
   {
     mPowerEnvelope = 0.0;
-    mGain = 1.0;
+    mGainDb = 0.0;
+    mGainMeanDb = 0.0;
   }
 
 private:
   double mSampleRate = 0.0;
   double mPowerEnvelope = 0.0;
-  double mGain = 1.0;
+  double mGainDb = 0.0, mGainMeanDb = 0.0;
   double mDetectorAttack = 0.0, mDetectorRelease = 0.0;
-  double mGainAttack = 0.0, mGainRelease = 0.0;
+  double mGainAttack = 0.0, mGainRelease = 0.0, mGainMeanCoeff = 0.0;
 };
 
 // Complementary crossover: low + mid + high reconstructs the input exactly.
