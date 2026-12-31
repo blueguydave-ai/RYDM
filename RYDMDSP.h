@@ -69,9 +69,9 @@ public:
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
       mTailMaskSlew = OnePole(0.0030, sr);
-      mThresholdAttack = OnePole(0.006, sr);
+      mThresholdAttack = OnePole(0.0015, sr);
       mThresholdRelease = OnePole(0.090, sr);
-      mThresholdWeightAttack = OnePole(0.008, sr);
+      mThresholdWeightAttack = OnePole(0.003, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
       static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
       static constexpr double releaseTimes[3]={0.018,0.055,0.140};
