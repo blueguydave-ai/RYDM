@@ -221,7 +221,9 @@ public:
 
   static double GainDbForLevel(double inputLevelDb, double amount)
   {
-    return Clamp(OutputLevelDb(inputLevelDb, amount) - inputLevelDb, -12.0, 12.0);
+    const double activity = Clamp((inputLevelDb + 78.0) / 12.0, 0.0, 1.0);
+    return Clamp((OutputLevelDb(inputLevelDb, amount) - inputLevelDb) * activity,
+                 -12.0, 12.0);
   }
 
   double Process(double input, double linkedMagnitude, double sampleRate, double amount)
@@ -240,8 +242,7 @@ public:
     mPowerEnvelope += detectorCoeff * (power - mPowerEnvelope);
     const double rmsEnvelope = std::sqrt(std::max(0.0, mPowerEnvelope));
     const double levelDb = 20.0 * std::log10(std::max(rmsEnvelope, 1.0e-12));
-    const double activity = Clamp((levelDb + 78.0) / 12.0, 0.0, 1.0);
-    const double requestedGainDb = GainDbForLevel(levelDb, amount) * activity;
+    const double requestedGainDb = GainDbForLevel(levelDb, amount);
     const double targetGain = std::pow(10.0, requestedGainDb / 20.0);
     const double gainCoeff = targetGain < mGain ? mGainAttack : mGainRelease;
     mGain += gainCoeff * (targetGain - mGain);
