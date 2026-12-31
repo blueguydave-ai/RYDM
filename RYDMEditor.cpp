@@ -64,7 +64,7 @@ void AttachEditor(IGraphics& g,
   addKnob(1, "SAUCE", IRECT(105, 420, 215, 530), individualControls);
   addKnob(3, "BOUNCE", IRECT(330, 420, 440, 530), individualControls);
   addKnob(5, "TAIL", IRECT(555, 420, 665, 530), individualControls);
-  addKnob(28, "THRESHOLD", IRECT(780, 420, 890, 530), individualControls);
+  addKnob(27, "THRESHOLD", IRECT(780, 420, 890, 530), individualControls);
   addKnob(8, "SATURATION", IRECT(1005, 420, 1115, 530), individualControls);
   addShape(2, IRECT(105, 544, 215, 577), individualControls);
   addShape(4, IRECT(330, 544, 440, 577), individualControls);
@@ -82,7 +82,7 @@ void AttachEditor(IGraphics& g,
 
   // Full Track: three equal-width bands, each with its own dynamics controls.
   const int starts[3] = {9, 15, 21};
-  const int thresholdParams[3] = {29, 30, 31};
+  const int thresholdParams[3] = {28, 29, 30};
   const char* names[3] = {"LOW", "MID", "HIGH"};
   for (int band = 0; band < 3; ++band) {
     const float x = 70.f + band * 390.f;
