@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace rydm
 {
@@ -71,12 +72,14 @@ public:
       mTailMaskSlew = OnePole(0.0030, sr);
       mThresholdWeightAttack = OnePole(0.0015, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
-      static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
-      static constexpr double releaseTimes[3]={0.018,0.055,0.140};
+      static constexpr double attackTimes[3]={0.00075,0.0025,0.0080};
+      static constexpr double releaseTimes[3]={0.025,0.055,0.140};
       for(int i=0;i<3;++i) {
         mSauceAttack[i]=OnePole(attackTimes[i],sr);
         mSauceRelease[i]=OnePole(releaseTimes[i],sr);
       }
+      mOutputGainAttack=OnePole(0.0080,sr);
+      mOutputGainRelease=OnePole(0.0250,sr);
     }
     const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
     const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
@@ -170,7 +173,14 @@ public:
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
     const double releaseGain = (mTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
       ? 1.0 : 1.0 + mTailMask * (1.0 - mAttackWeight) * (mTailGain - 1.0);
-    return input * transientGain * releaseGain;
+
+    // Sauce and tail modulation are applied to the audio sample. Smooth their
+    // combined gain independently so large Sauce settings cannot create a
+    // sample-to-sample gain discontinuity (click/pop), in either track mode.
+    const double targetGain=transientGain*releaseGain;
+    const double gainCoeff=targetGain>mAppliedGain?mOutputGainAttack:mOutputGainRelease;
+    mAppliedGain+=gainCoeff*(targetGain-mAppliedGain);
+    return input*mAppliedGain;
   }
 
   void Reset()
@@ -179,6 +189,7 @@ public:
     mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
     mTailMask = 0.0;
+    mAppliedGain=1.0;
     mSamplesSinceTransient = 1.0e9;
     mTailActive = false;
     mArmed = true;
@@ -191,6 +202,7 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
+  double mOutputGainAttack=0.0, mOutputGainRelease=0.0, mAppliedGain=1.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
@@ -205,8 +217,27 @@ class TransferCurve
 {
 public:
   static constexpr int kParameterCount = 18;
-  static constexpr double kMinDb = -18.0;
+  // The graph coordinate is a companded amplitude axis: p=0 is exact silence
+  // (-infinity dB), p=2/3 is unity (0 dB), and p=1 is +9 dB. This retains the
+  // old default anchor positions while giving quiet levels more usable space.
   static constexpr double kMaxDb = 9.0;
+  static constexpr double kMaxGain = 2.8183829312644537;
+  static constexpr double kGraphGamma = 2.555493114270407;
+
+  static double DbToGraph(double db)
+  {
+    if(!std::isfinite(db)) return db>0.0?1.0:0.0;
+    const double gain=std::pow(10.0,db/20.0);
+    const double ratio=Clamp(gain/kMaxGain,0.0,1.0);
+    return std::pow(ratio,1.0/kGraphGamma);
+  }
+
+  static double GraphToDb(double position)
+  {
+    const double p=Clamp(position,0.0,1.0);
+    if(p<=0.0) return -std::numeric_limits<double>::infinity();
+    return 20.0*std::log10(kMaxGain*std::pow(p,kGraphGamma));
+  }
 
   static void GetPoints(const double* p,double* x,double* y,int& count,int* slots=nullptr)
   {
@@ -334,42 +365,18 @@ public:
     const double detectorCoeff=magnitude>mPeakEnvelope?mDetectorAttack:mDetectorRelease;
     mPeakEnvelope+=detectorCoeff*(magnitude-mPeakEnvelope);
     const double levelDb=20.0*std::log10(std::max(mPeakEnvelope,1.0e-12));
-    const double inputX=Clamp((levelDb-TransferCurve::kMinDb)/
-      (TransferCurve::kMaxDb-TransferCurve::kMinDb),0.0,1.0);
+    const double inputX=TransferCurve::DbToGraph(levelDb);
     const double outputY=TransferCurve::Evaluate(inputX,curve);
-    const double outputDb=TransferCurve::kMinDb+
-      outputY*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
+    const double outputDb=TransferCurve::GraphToDb(outputY);
 
-    // The graph floor is the gate state. A flat floor segment therefore
-    // genuinely closes the gate, including for signals below the graph range.
-    // A rising first segment remains neutral below range by default.
-    const bool activeSignal=mPeakEnvelope>1.0e-9;
-    const bool gateInsideRange=levelDb>=TransferCurve::kMinDb &&
-      outputY<=1.0e-4 && TransferCurve::IsFloorSegment(inputX,curve);
-    bool gateBelowRange=false;
-    double belowRangeGainDb=0.0;
-    if(levelDb<TransferCurve::kMinDb) {
-      double pointX[5]{},pointY[5]{};
-      int pointCount=0;
-      TransferCurve::GetPoints(curve,pointX,pointY,pointCount);
-      const int firstCurveType=static_cast<int>(std::round(Clamp(curve[14],0.0,4.0)));
-      gateBelowRange=pointCount>=2 && pointY[0]<=1.0e-4 &&
-        (pointY[1]<=1.0e-4 || firstCurveType==2 || firstCurveType==3);
-      if(pointCount>0) {
-        const double firstInputDb=TransferCurve::kMinDb+
-          pointX[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
-        const double firstOutputDb=TransferCurve::kMinDb+
-          pointY[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
-        // Extend the first anchor's gain offset below the graph range. This
-        // keeps the transfer continuous at -18 dB while preserving unity for
-        // the default (-18,-18) anchor.
-        belowRangeGainDb=Clamp(firstOutputDb-firstInputDb,-96.0,36.0);
-      }
-    }
-    const bool gateActive=activeSignal && (gateInsideRange||gateBelowRange);
-    const double requestedGainDb=gateActive
-      ? -96.0 : (levelDb<TransferCurve::kMinDb
-        ? belowRangeGainDb : Clamp(outputDb-levelDb,-96.0,36.0));
+    // Zero amplitude is represented by the bottom edge (-infinity dB).
+    // A flat zero-output segment is therefore a true gate over the selected
+    // level range, not a -18 dB floor with an audible below-range bypass.
+    const bool activeSignal=mPeakEnvelope>1.0e-12;
+    const bool gateActive=activeSignal && outputY<=1.0e-6 &&
+      TransferCurve::IsFloorSegment(inputX,curve);
+    const double requestedGainDb=!activeSignal ? 0.0 :
+      (gateActive ? -144.0 : Clamp(outputDb-levelDb,-144.0,36.0));
 
     // Compressor gain reduction is fast and recovery is slower. A gate uses
     // the opposite timing: close gradually to avoid clicks, then open quickly
@@ -382,6 +389,7 @@ public:
     mGateActive=gateActive;
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     if(!std::isfinite(mGainDb)) mGainDb=0.0;
+    if(mGateActive && mGainDb<=-120.0) return 0.0;
     return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
   }
 
@@ -444,7 +452,7 @@ public:
         for(int phase=1;phase<=4;++phase) {
           const double t=static_cast<double>(phase)/4.0;
           const double interpolated=previous+(wetIn[c]-previous)*t;
-          const double shaped=interpolated/std::sqrt(1.0+amount*interpolated*interpolated);
+          const double shaped=interpolated/std::sqrt(1.0+8.0*amount*interpolated*interpolated);
           sum+=shaped;
         }
         mPrevious[c]=wetIn[c];
