@@ -26,7 +26,7 @@ inline iplug::igraphics::IVStyle KnobStyle()
     IColor(255, 190, 82, 43),    // burnt-orange active indicator
     IColor(110, 205, 208, 211),  // restrained metallic edge
     IColor(255, 224, 119, 76),   // brighter interaction state
-    IColor(150, 0, 0, 0),        // tight contact shadow
+    IColor(105, 0, 0, 0),        // lighter contact shadow; depth remains visible
     IColor(255, 45, 47, 50),     // outer bevel / edge shade
     IColor(255, 17, 18, 20),     // recessed inner edge
     IColor(255, 190, 82, 43)     // orange accent
