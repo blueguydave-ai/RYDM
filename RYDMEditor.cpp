@@ -214,19 +214,33 @@ public:
     const auto values=ReadValues();
     const int point=mDragIndex;
     const double previousX=point==0?0.0:values[(point-1)*2];
-    const double nextX=point==2?1.0:values[(point+1)*2];
-    const double previousY=point==0?0.0:values[(point-1)*2+1];
-    const double nextY=point==2?1.0:values[(point+1)*2+1];
-    const double inputX=ClampRange((x-plot.L)/width,previousX+0.035,nextX-0.035);
-    const double outputY=ClampRange((plot.B-y)/height,previousY,nextY);
+    double nextX=1.0;
+    if(point<2 && values[(point+1)*2]>1.0e-4)
+      nextX=values[(point+1)*2];
+    const double inputX=ClampRange((x-plot.L)/width,previousX+0.012,nextX-0.012);
+    // Output points are intentionally not monotonic: downward bends are
+    // required for gating/expansion and upward bends for compression.
+    const double outputY=Clamp01((plot.B-y)/height);
     SetValueFromUserInput(inputX,point*2);
     SetValueFromUserInput(outputY,point*2+1);
   }
 
   void OnMouseUp(float,float,const IMouseMod&) override { mDragKind=0; }
-  void OnMouseDblClick(float,float,const IMouseMod&) override
+  void OnMouseDblClick(float x,float y,const IMouseMod&) override
   {
-    for(int i=0;i<NVals();++i) SetValueToDefault(i);
+    const auto values=ReadValues();
+    int slot=-1;
+    if(values[2]<=1.0e-4) slot=1;
+    else if(values[4]<=1.0e-4) slot=2;
+    if(slot>=0) {
+      const IRECT plot=PlotRect();
+      const double px=ClampRange((x-plot.L)/std::max(1.f,plot.R-plot.L),0.02,0.98);
+      const double py=Clamp01((plot.B-y)/std::max(1.f,plot.B-plot.T));
+      SetValueFromUserInput(px,slot*2);
+      SetValueFromUserInput(py,slot*2+1);
+    } else {
+      for(int i=0;i<NVals();++i) SetValueToDefault(i);
+    }
     mDragKind=0;
   }
 
