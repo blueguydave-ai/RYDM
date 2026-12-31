@@ -166,8 +166,8 @@ public:
     // A new transient may smoothly restore the release state; ordinary release
     // remains monotonic and cannot rise again within the same detected note.
     const int shape = static_cast<int>(Clamp(sauceShape, 0, 2));
-    const double attackCoeff = transientMask > mAttackWeight ? mSauceAttack[shape] : mSauceRelease[shape];
-    mAttackWeight += attackCoeff * (transientMask - mAttackWeight);
+    const double sauceAttackCoeff = transientMask > mAttackWeight ? mSauceAttack[shape] : mSauceRelease[shape];
+    mAttackWeight += sauceAttackCoeff * (transientMask - mAttackWeight);
 
     // Avoid an expensive dB conversion on the common neutral-Sauce path.
     const double attackGain = std::abs(sauceDb) < 1.0e-9
@@ -179,9 +179,9 @@ public:
     // Sauce and tail modulation are applied to the audio sample. Smooth their
     // combined gain independently so large Sauce settings cannot create a
     // sample-to-sample gain discontinuity (click/pop), in either track mode.
-    const double attackCoeff=(newTransient && mTailMask>0.05)
+    const double gainAttackCoeff=(newTransient && mTailMask>0.05)
       ? mOutputGainRetrigger : mOutputGainAttack;
-    const double gainCoeff=transientGain>mAppliedGain?attackCoeff:mOutputGainRelease;
+    const double gainCoeff=transientGain>mAppliedGain?gainAttackCoeff:mOutputGainRelease;
     mAppliedGain+=gainCoeff*(transientGain-mAppliedGain);
     return input*mAppliedGain*releaseGain;
   }
