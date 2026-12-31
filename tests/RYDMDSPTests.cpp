@@ -135,6 +135,16 @@ int main()
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
+    // Double Curve tension must move the S-curve pivot in opposite
+    // directions; the prior abs(bend) implementation ignored direction.
+    const double doubleUp=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,0.8,1);
+    const double doubleDown=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,-0.8,1);
+    Require(std::abs(doubleUp-doubleDown)>0.02,
+            "Double Curve tension responds directionally");
+    Require(std::abs(rydm::TransferCurve::SegmentValue(0.0,0.2,0.8,0.8,1)-0.2)<1.0e-12 &&
+            std::abs(rydm::TransferCurve::SegmentValue(1.0,0.2,0.8,-0.8,1)-0.8)<1.0e-12,
+            "directional Double Curve retains exact endpoints");
+
     // All five Maximus-style segment modes must preserve their anchors,
     // remain bounded, and never reverse direction.
     for(int curveType=0;curveType<5;++curveType) {
