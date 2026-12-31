@@ -23,7 +23,14 @@ class BandExpander final : public IControl
 public:
   using ExpandCallback = std::function<void(int)>;
   BandExpander(const IRECT& bounds,int index,ExpandCallback callback)
-  : IControl(bounds),mIndex(index),mExpandCallback(std::move(callback)) {}
+  : IControl(bounds),mButtonRECT(bounds),mIndex(index),mExpandCallback(std::move(callback))
+  {
+    // The panel animates below the button. Its full extent must be part of
+    // this control's draw rect so iPlug invalidates and repaints the old
+    // child-control positions when the controls slide or become hidden.
+    SetRECT(IRECT(bounds.L,bounds.T,bounds.R,bounds.B+122.f));
+    SetTargetRECT(bounds); // Keep mouse hit-testing limited to the button.
+  }
 
   void AddAdvancedControl(IControl* control,const IRECT& expandedRect)
   {
@@ -48,19 +55,19 @@ public:
   }
   void Draw(IGraphics& g) override
   {
-    const float panelTop=mRECT.B+2.f;
-    const IRECT panel(mRECT.L,panelTop,mRECT.R,panelTop+120.f*mProgress);
+    const float panelTop=mButtonRECT.B+2.f;
+    const IRECT panel(mButtonRECT.L,panelTop,mButtonRECT.R,panelTop+120.f*mProgress);
     if(mProgress>0.001f) {
       g.FillRect(IColor(static_cast<int>(88.f*mProgress),25,27,30),panel);
       g.DrawRect(IColor(static_cast<int>(80.f*mProgress),190,82,43),panel,nullptr,1.f);
     }
-    g.FillRect(IColor(205,28,30,33),mRECT);
-    g.FillRect(kOrange,IRECT(mRECT.L,mRECT.T,mRECT.L+3.f,mRECT.B));
-    g.DrawRect(IColor(190,106,109,112),mRECT,nullptr,1.f);
+    g.FillRect(IColor(205,28,30,33),mButtonRECT);
+    g.FillRect(kOrange,IRECT(mButtonRECT.L,mButtonRECT.T,mButtonRECT.L+3.f,mButtonRECT.B));
+    g.DrawRect(IColor(190,106,109,112),mButtonRECT,nullptr,1.f);
     g.DrawText(IText(10.f,kText,"Roboto-Regular",EAlign::Near),
                mTargetOpen?"ADVANCED CONTROLS   -":"ADVANCED CONTROLS   +",
-               IRECT(mRECT.L+12.f,mRECT.T,mRECT.R-26.f,mRECT.B));
-    const float cx=mRECT.R-13.f,cy=(mRECT.T+mRECT.B)*0.5f;
+               IRECT(mButtonRECT.L+12.f,mButtonRECT.T,mButtonRECT.R-26.f,mButtonRECT.B));
+    const float cx=mButtonRECT.R-13.f,cy=(mButtonRECT.T+mButtonRECT.B)*0.5f;
     if(mTargetOpen) {
       g.DrawLine(kOrange,cx-4.f,cy+2.f,cx,cy-2.f,nullptr,1.5f);
       g.DrawLine(kOrange,cx,cy-2.f,cx+4.f,cy+2.f,nullptr,1.5f);
@@ -96,6 +103,7 @@ private:
     },230);
   }
   int mIndex=0;
+  IRECT mButtonRECT;
   ExpandCallback mExpandCallback;
   std::vector<IControl*> mAdvanced;
   std::vector<IRECT> mExpandedRects;
