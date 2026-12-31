@@ -135,6 +135,14 @@ int main()
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
+    double stepCurve[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.0,0.50,0.50,0.50
+    };
+    Require(std::abs(rydm::TransferCurve::Evaluate(0.20,stepCurve)-0.0)<1.0e-10 &&
+            std::abs(rydm::TransferCurve::Evaluate(0.65,stepCurve)-0.0)<1.0e-10 &&
+            std::abs(rydm::TransferCurve::Evaluate(0.66,stepCurve)-2.0/3.0)<1.0e-10,
+            "extreme segment bend supports step transfer mode");
 
     // Optional anchors are inserted in input order even when added out of order.
     double added[rydm::TransferCurve::kParameterCount]={
