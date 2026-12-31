@@ -215,6 +215,20 @@ int main()
             "default curve preserves material below the displayed input range");
     Require(gateGain<0.001 && inRangeGateGain<0.001,
             "a flat transfer segment at the graph floor hard-gates both quiet and in-range material");
+
+    rydm::DynamicTransferCurve gateTransition;
+    double previousGateGain=1.0, largestGateCloseStep=0.0, reopenedGain=0.0;
+    for(int n=0;n<24000;++n) {
+      const double* activeCurve=n<12000?neutral:gated;
+      const double gain=gateTransition.Process(0.20,48000.0,activeCurve);
+      if(n>=12000 && n<12500)
+        largestGateCloseStep=std::max(largestGateCloseStep,std::abs(gain-previousGateGain));
+      previousGateGain=gain;
+    }
+    for(int n=0;n<4000;++n)
+      reopenedGain=gateTransition.Process(0.20,48000.0,neutral);
+    Require(largestGateCloseStep<0.01 && reopenedGain>0.90,
+            "gate closes smoothly and reopens promptly without chatter");
   }
   {
     // Saturation must preserve small-signal gain instead of adding a hidden
