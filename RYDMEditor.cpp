@@ -429,7 +429,7 @@ void AttachEditor(IGraphics& g,
 
   // Individual mode: five primary knobs plus a direct-edit master transfer curve.
   const int individualParams[5]={kSauce,kBounce,kTail,kThreshold,kSaturation};
-  const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","THRESHOLD","SATURATION"};
+  const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","DETECT","SATURATION"};
   for(int i=0;i<5;++i) {
     const float x=40.f+i*130.f;
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
