@@ -5,6 +5,9 @@
 #include "RYDMLayout.h"
 #include "RYDMTheme.h"
 #include "config.h"
+#include <algorithm>
+#include <functional>
+#include <utility>
 
 using namespace iplug::igraphics;
 
@@ -31,6 +34,13 @@ public:
   {
     if (!mTargetOpen) return;
     AnimateTo(false);
+  }
+
+  void Hide(bool hide) override
+  {
+    IControl::Hide(hide);
+    for (auto* control : mAdvanced)
+      if (control) control->Hide(hide || !mTargetOpen);
   }
 
   void OnMouseDown(float, float, const IMouseMod&) override
@@ -213,13 +223,11 @@ void AttachEditor(IGraphics& g,
     auto addAdvancedKnob = [&](int param,const char* label,const IRECT& r) {
       auto* c = new IVKnobControl(r,param,label,KnobStyle(),false,false);
       g.AttachControl(c);
-      fullTrackControls.push_back(c);
       expander->AddAdvancedControl(c,r);
     };
     auto addAdvancedShape = [&](int param,const IRECT& r) {
       auto* c = new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",TabStyle());
       g.AttachControl(c);
-      fullTrackControls.push_back(c);
       expander->AddAdvancedControl(c,r);
     };
 
