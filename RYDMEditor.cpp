@@ -441,7 +441,7 @@ void AttachEditor(IGraphics& g,
   }
   auto* individualCurve=new TransferCurveControl(
     IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,
-    "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0],&outputPeakDb);
+    "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0],outputPeakDb);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
@@ -472,7 +472,7 @@ void AttachEditor(IGraphics& g,
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
       IRECT(650,382,1218,637),curveStarts[bank],curveExtraStarts[bank],
-      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],&outputPeakDb);
+      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],outputPeakDb);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
