@@ -215,16 +215,18 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const bool selected=fullTrack||frequency==3||frequency==b;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
       gains[b]=selected?bandGain:1.0;
-      if (fullTrack && selected) {
-        // Each band gets its own editable transfer curve after Sauce/Bounce/
-        // Tail/Threshold processing and before the three bands are summed.
-        const double processedL=bandL[b]*gains[b];
-        const double processedR=bandR[b]*gains[b];
-        const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
+
+      // Keep every band curve's detector warm even while its mode is hidden.
+      // This prevents stale envelope/gain state when switching track modes.
+      const double processedL=bandL[b]*gains[b];
+      const double processedR=bandR[b]*gains[b];
+      const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
+      double curveParams[rydm::TransferCurve::kParameterCount]{};
+      readCurve(2+b,curveParams);
+      const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
+
+      if(fullTrack && selected) {
         updatePeak(2+b,processedLinked);
-        double curveParams[rydm::TransferCurve::kParameterCount]{};
-        readCurve(2+b,curveParams);
-        const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
         bandL[b]=processedL*curveGain;
         bandR[b]=processedR*curveGain;
         gains[b]=1.0;
@@ -243,11 +245,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const double linkedWet=std::max(std::abs(delayedWet[0]),
                                     nOutChans>1?std::abs(delayedWet[1]):0.0);
     updatePeak(fullTrack?1:0,linkedWet);
-    double overallCurve[rydm::TransferCurve::kParameterCount]{};
-    readCurve(fullTrack?1:0,overallCurve);
-    const double overallGain=fullTrack
-      ? mMasterCurve.Process(linkedWet,sr,overallCurve)
-      : mIndividualCurve.Process(linkedWet,sr,overallCurve);
+    double individualCurve[rydm::TransferCurve::kParameterCount]{};
+    double masterCurve[rydm::TransferCurve::kParameterCount]{};
+    readCurve(0,individualCurve);
+    readCurve(1,masterCurve);
+
+    // Both envelope banks follow the live signal continuously. The selected
+    // mode only chooses which already-current gain is applied to the audio.
+    const double individualGain=mIndividualCurve.Process(linkedWet,sr,individualCurve);
+    const double masterGain=mMasterCurve.Process(linkedWet,sr,masterCurve);
+    const double overallGain=fullTrack?masterGain:individualGain;
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
