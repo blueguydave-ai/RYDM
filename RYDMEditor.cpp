@@ -105,6 +105,12 @@ private:
 
 class TransferCurveControl final : public IControl
 {
+  static int PointParameterIndex(int slot)
+  {
+    // The first three anchors occupy 0..5; optional anchors live after them,
+    // while indices 6..9 are reserved for segment tension handles.
+    return slot < 3 ? slot * 2 : 10 + (slot - 3) * 2;
+  }
 public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
                         int typeParameterBase,const char* label,
@@ -252,8 +258,9 @@ public:
         if(d2<closest) { closest=d2; removeSlot=nodeSlots[i]; }
       }
       if(removeSlot>=3) {
-        SetValueFromUserInput(0.0,removeSlot*2);
-        SetValueFromUserInput(0.0,removeSlot*2+1);
+        const int pointParam=PointParameterIndex(removeSlot);
+        SetValueFromUserInput(0.0,pointParam);
+        SetValueFromUserInput(0.0,pointParam+1);
       } else {
         for(int i=0;i<NVals();++i) SetValueToDefault(i);
       }
@@ -305,8 +312,9 @@ public:
     // Output points are intentionally not monotonic: downward bends are
     // required for gating/expansion and upward bends for compression.
     const double outputY=Clamp01((plot.B-y)/height);
-    SetValueFromUserInput(inputX,point*2);
-    SetValueFromUserInput(outputY,point*2+1);
+    const int pointParam=PointParameterIndex(point);
+    SetValueFromUserInput(inputX,pointParam);
+    SetValueFromUserInput(outputY,pointParam+1);
   }
 
   void OnMouseUp(float,float,const IMouseMod&) override { mDragKind=0; }
@@ -320,8 +328,9 @@ public:
       const IRECT plot=PlotRect();
       const double px=ClampRange((x-plot.L)/std::max(1.f,plot.R-plot.L),0.02,0.98);
       const double py=Clamp01((plot.B-y)/std::max(1.f,plot.B-plot.T));
-      SetValueFromUserInput(px,slot*2);
-      SetValueFromUserInput(py,slot*2+1);
+      const int pointParam=PointParameterIndex(slot);
+      SetValueFromUserInput(px,pointParam);
+      SetValueFromUserInput(py,pointParam+1);
     }
     mDragKind=0;
   }
