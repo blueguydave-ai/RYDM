@@ -297,7 +297,7 @@ public:
     for(int i=0;i<count-1;++i) {
       const int curveType=static_cast<int>(std::round(Clamp(p[14+std::min(i,3)],0.0,4.0)));
       if(value>=x[i] && value<=x[i+1] && y[i]<=1.0e-4 &&
-         (y[i+1]<=1.0e-4 || curveType==2))
+         (y[i+1]<=1.0e-4 || curveType==2 || curveType==3))
         return true;
     }
     return false;
@@ -348,7 +348,7 @@ public:
       TransferCurve::GetPoints(curve,pointX,pointY,pointCount);
       const int firstCurveType=static_cast<int>(std::round(Clamp(curve[14],0.0,4.0)));
       gateBelowRange=pointCount>=2 && pointY[0]<=1.0e-4 &&
-        (pointY[1]<=1.0e-4 || firstCurveType==2);
+        (pointY[1]<=1.0e-4 || firstCurveType==2 || firstCurveType==3);
       if(pointCount>0) {
         const double firstInputDb=TransferCurve::kMinDb+
           pointX[0]*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
