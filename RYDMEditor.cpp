@@ -117,7 +117,7 @@ class TransferCurveControl final : public IControl
   {
     // The first three anchors occupy 0..5; optional anchors live after them,
     // while indices 6..9 are reserved for segment tension handles.
-    return slot < 3 ? slot * 2 : 10 + (slot - 3) * 2;
+    return slot < 3 ? slot * 2 : 6 + (slot - 3) * 2;
   }
 public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
