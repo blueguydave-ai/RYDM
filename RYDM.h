@@ -16,7 +16,16 @@ enum EParams
   kHighSauce, kHighSauceShape, kHighBounce, kHighBounceShape, kHighTail, kHighTailShape,
   // Appended to preserve existing parameter IDs and saved automation.
   kThreshold, kLowThreshold, kMidThreshold, kHighThreshold,
+  // Legacy TENSION parameters remain reserved so old projects keep their IDs.
   kTension, kLowTension, kMidTension, kHighTension,
+#define RYDM_CURVE_PARAM_BLOCK(prefix) \
+  prefix##P1X, prefix##P1Y, prefix##P2X, prefix##P2Y, prefix##P3X, prefix##P3Y, \
+  prefix##Bend0, prefix##Bend1, prefix##Bend2, prefix##Bend3,
+  RYDM_CURVE_PARAM_BLOCK(kMasterCurve)
+  RYDM_CURVE_PARAM_BLOCK(kLowCurve)
+  RYDM_CURVE_PARAM_BLOCK(kMidCurve)
+  RYDM_CURVE_PARAM_BLOCK(kHighCurve)
+#undef RYDM_CURVE_PARAM_BLOCK
   kNumParams
 };
 
@@ -36,9 +45,8 @@ private:
   double mSmooth[kNumParams] {};
   RYDMThreeBandSplitter mBandSplit[2];
   rydm::BandDynamics mBandDynamics[3];
-  rydm::DynamicTension mBandTension[3];
-  rydm::DynamicTension mGlobalTension;
-  rydm::DynamicTension mIndividualTension;
+  rydm::DynamicTransferCurve mBandCurve[3];
+  rydm::DynamicTransferCurve mMasterCurve;
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
 
