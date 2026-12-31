@@ -90,11 +90,9 @@ public:
     const double thresholdWeightCoeff = thresholdTarget > mThresholdWeight ? mThresholdWeightAttack : mThresholdWeightRelease;
     mThresholdWeight += thresholdWeightCoeff * (thresholdTarget - mThresholdWeight);
 
-    // Threshold scales the strength of every dynamics control in this band.
-    // Its linked detector is band-local and smoothed, so it never gates abruptly.
-    sauceDb *= mThresholdWeight;
-    bounce *= mThresholdWeight;
-    tail *= mThresholdWeight;
+    // The live detector is used to calculate a smooth threshold weight. The
+    // weight is latched per detected hit below so decaying tails retain the
+    // strength assigned at the transient instead of fading the effect itself.
 
     const double relativeRise = (mFastEnv - mSlowEnv) / std::max(mSlowEnv, 1.0e-7);
     const double transientMask = Clamp((relativeRise - 0.44) / 0.90, 0.0, 1.0);
@@ -111,11 +109,18 @@ public:
       mTailAge = 0.0;
       // Do not hard-reset the gain. Re-arm smoothly to prevent retrigger clicks.
       mTailGainTarget = 1.0;
+      mEventThresholdWeight = thresholdTarget;
       mArmed = false;
       mSamplesSinceTransient = 0.0;
     }
     else
       mSamplesSinceTransient += 1.0;
+
+    // Threshold scales Sauce, Bounce and Tail together for this detected hit.
+    // Holding the weight through its release preserves the intended tail shape.
+    sauceDb *= mEventThresholdWeight;
+    bounce *= mEventThresholdWeight;
+    tail *= mEventThresholdWeight;
 
     if (!transientOn && transientMask < 0.045)
       mArmed = true;
@@ -166,7 +171,7 @@ public:
   void Reset()
   {
     mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = 0.0;
-    mThresholdWeight = 0.0;
+    mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
     mTailMask = 0.0;
     mSamplesSinceTransient = 1.0e9;
@@ -181,7 +186,7 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
-  double mThresholdWeight = 0.0;
+  double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
   bool mTailActive = false, mArmed = true;
