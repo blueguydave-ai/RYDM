@@ -231,19 +231,17 @@ public:
 
   static double SegmentValue(double u,double y0,double y1,double bend)
   {
-    // A bounded, monotonic easing curve. Unlike the previous additive bow,
-    // this never overshoots either anchor, reverses direction, or relies on
-    // clipping to create flat spots near the ends of a segment.
+    // Monotonic quadratic bow. Curvature is proportional to the segment's
+    // vertical span, so shallow segments cannot produce huge overshoots.
+    // The 0.24 bound keeps the derivative in the same direction throughout
+    // the segment while still giving a clearly visible convex/concave bend.
     u=Clamp(u,0.0,1.0);
     bend=Clamp(bend,-1.0,1.0);
     if(u<=0.0) return Clamp(y0,0.0,1.0);
     if(u>=1.0) return Clamp(y1,0.0,1.0);
-
-    const double smooth=u*u*(3.0-2.0*u);
-    const double eased=bend>=0.0 ? smooth : (2.0*u-smooth);
-    const double amount=std::abs(bend);
-    const double shaped=u+amount*(eased-u);
-    return Clamp(y0+(y1-y0)*shaped,0.0,1.0);
+    const double linear=y0+(y1-y0)*u;
+    const double bow=bend*0.24*std::abs(y1-y0)*4.0*u*(1.0-u);
+    return Clamp(linear+bow,0.0,1.0);
   }
 
   static double Evaluate(double input,const double* p)
