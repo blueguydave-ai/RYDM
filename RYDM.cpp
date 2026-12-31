@@ -47,6 +47,7 @@ RYDM::RYDM(const InstanceInfo& info)
   }
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
+  const int curveTypeStarts[5]={kIndividualCurveType0,kMasterCurveType0,kLowCurveType0,kMidCurveType0,kHighCurveType0};
   const char* curveNames[5]={"Individual Curve","Global Curve","Low Curve","Mid Curve","High Curve"};
   const char* curveFields[10]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
                                "Point 3 Input","Point 3 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
@@ -60,6 +61,12 @@ RYDM::RYDM(const InstanceInfo& info)
     GetParam(curveExtraStarts[c]+1)->InitDouble((std::string(curveNames[c])+" Point 4 Output").c_str(),0.0,0.0,1.0,0.001);
     GetParam(curveExtraStarts[c]+2)->InitDouble((std::string(curveNames[c])+" Point 5 Input").c_str(),0.0,0.0,1.0,0.001);
     GetParam(curveExtraStarts[c]+3)->InitDouble((std::string(curveNames[c])+" Point 5 Output").c_str(),0.0,0.0,1.0,0.001);
+    for(int segment=0;segment<4;++segment) {
+      const std::string typeName=std::string(curveNames[c])+" Segment "+
+        std::to_string(segment+1)+" Type";
+      GetParam(curveTypeStarts[c]+segment)->InitEnum(typeName.c_str(),0,
+        {"SINGLE","DOUBLE","HOLD","STAIRS","SMOOTH STAIRS"});
+    }
   }
 
   for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
@@ -151,10 +158,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
+  const int curveTypeStarts[5]={kIndividualCurveType0,kMasterCurveType0,kLowCurveType0,kMidCurveType0,kHighCurveType0};
   auto readCurve=[&](int bank,double* values) {
     for(int i=0;i<6;++i) values[i]=mSmooth[curveStarts[bank]+i];
     for(int i=0;i<4;++i) values[6+i]=mSmooth[curveExtraStarts[bank]+i];
     for(int i=0;i<4;++i) values[10+i]=mSmooth[curveStarts[bank]+6+i];
+    for(int i=0;i<4;++i) values[14+i]=mSmooth[curveTypeStarts[bank]+i];
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
