@@ -129,6 +129,37 @@ int main()
             "TENSION response is independent of unrelated parameter settings");
     Require(std::isfinite(outA),"TENSION output remains finite");
   }
+
+  {
+    // TENSION must alter the distance between quiet and loud passages,
+    // rather than simply scaling the entire signal.
+    auto measureSeparation = [](double amount) {
+      rydm::DynamicTension tension;
+      constexpr double sr = 48000.0;
+      constexpr int segmentSamples = 24000;
+      const double amplitudes[2] = {0.012, 0.50};
+      double rms[2] = {};
+      for (int segment=0; segment<2; ++segment) {
+        double sumSquares = 0.0;
+        for (int n=0; n<segmentSamples; ++n) {
+          const double x = amplitudes[segment] *
+            std::sin(2.0 * 3.141592653589793 * 110.0 * n / sr);
+          const double y = tension.Process(x, std::abs(x), sr, amount);
+          if (n >= segmentSamples / 2) sumSquares += y * y;
+        }
+        rms[segment] = std::sqrt(sumSquares / (segmentSamples / 2));
+      }
+      return 20.0 * std::log10(std::max(rms[1],1.0e-12) /
+                               std::max(rms[0],1.0e-12));
+    };
+    const double neutralSeparation = measureSeparation(0.0);
+    const double compressedSeparation = measureSeparation(-100.0);
+    const double expandedSeparation = measureSeparation(100.0);
+    Require(compressedSeparation < neutralSeparation - 3.0,
+            "negative TENSION audibly reduces quiet-to-loud passage separation");
+    Require(expandedSeparation > neutralSeparation + 3.0,
+            "positive TENSION audibly increases quiet-to-loud passage separation");
+  }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
     // the configured -1 dBFS ceiling on both channels.
