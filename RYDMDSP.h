@@ -349,10 +349,10 @@ public:
                    double drive, bool enabled, double* wetOut)
   {
     // The nonlinear normalization is unnecessary when saturation is bypassed.
-    // Divide by drive (not tanh(drive)) so the small-signal slope stays
-    // at unity. The old normalization added roughly 2.4 dB even at zero drive.
-    const double safeDrive=std::max(1.0,drive);
-    const double normalizer=enabled?safeDrive:1.0;
+    // A bounded rational soft clip keeps the small-signal slope at unity
+    // while rounding peaks. The old tanh normalization boosted quiet material
+    // and the later drive-only normalization attenuated peaks excessively.
+    const double amount=enabled?Clamp((drive-1.0)/9.0,0.0,1.0):0.0;
     for (int c=0;c<channels;++c) {
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
@@ -364,7 +364,8 @@ public:
         for(int phase=1;phase<=4;++phase) {
           const double t=static_cast<double>(phase)/4.0;
           const double interpolated=previous+(wetIn[c]-previous)*t;
-          sum+=std::tanh(safeDrive*interpolated)/normalizer;
+          const double shaped=interpolated/std::sqrt(1.0+amount*interpolated*interpolated);
+          sum+=shaped;
         }
         mPrevious[c]=wetIn[c];
         mWet[c][mPos]=sum*0.25;
