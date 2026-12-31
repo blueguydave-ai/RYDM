@@ -21,6 +21,7 @@ enum EParams
 #define RYDM_CURVE_PARAM_BLOCK(prefix) \
   prefix##P1X, prefix##P1Y, prefix##P2X, prefix##P2Y, prefix##P3X, prefix##P3Y, \
   prefix##Bend0, prefix##Bend1, prefix##Bend2, prefix##Bend3,
+  RYDM_CURVE_PARAM_BLOCK(kIndividualCurve)
   RYDM_CURVE_PARAM_BLOCK(kMasterCurve)
   RYDM_CURVE_PARAM_BLOCK(kLowCurve)
   RYDM_CURVE_PARAM_BLOCK(kMidCurve)
@@ -46,6 +47,7 @@ private:
   RYDMThreeBandSplitter mBandSplit[2];
   rydm::BandDynamics mBandDynamics[3];
   rydm::DynamicTransferCurve mBandCurve[3];
+  rydm::DynamicTransferCurve mIndividualCurve;
   rydm::DynamicTransferCurve mMasterCurve;
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
