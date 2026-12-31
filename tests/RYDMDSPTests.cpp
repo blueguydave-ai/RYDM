@@ -87,7 +87,7 @@ int main()
       const double envelope=inBurst?std::exp(-static_cast<double>(age)/145.0):0.0;
       const double phase=static_cast<double>(age)*2.0*3.14159265358979323846*110.0/sr;
       const double audio=inBurst?0.9*envelope*std::sin(phase):0.0;
-      const double out=dynamics.Process(audio,std::abs(audio),sr,0.0,0,-100.0,0,0.0,1,-60.0);
+      const double out=audio*dynamics.Process(1.0,std::abs(audio),sr,0.0,0,-100.0,0,0.0,1,-60.0);
       if(inBurst && age<240) {
         if(n<secondHit) { inputPeak=std::max(inputPeak,std::abs(audio)); outputPeak=std::max(outputPeak,std::abs(out)); }
         else { retriggerInputPeak=std::max(retriggerInputPeak,std::abs(audio)); retriggerOutputPeak=std::max(retriggerOutputPeak,std::abs(out)); }
@@ -112,7 +112,7 @@ int main()
         const double env=std::exp(-static_cast<double>(n)/145.0);
         const double phase=static_cast<double>(n)*2.0*3.14159265358979323846*110.0/sr;
         const double input=0.9*env*std::sin(phase);
-        const double output=dynamics.Process(input,std::abs(input),sr,sauceDb,0,0.0,1,0.0,1,-60.0);
+        const double output=input*dynamics.Process(1.0,std::abs(input),sr,sauceDb,0,0.0,1,0.0,1,-60.0);
         inPeak=std::max(inPeak,std::abs(input));
         outPeak=std::max(outPeak,std::abs(output));
         if(n>0) largestStep=std::max(largestStep,std::abs(output-previous));
