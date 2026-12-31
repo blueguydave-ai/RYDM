@@ -143,6 +143,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
 
+  auto updatePeak=[&](int index,double magnitude) {
+    const float levelDb=static_cast<float>(20.0*std::log10(std::max(magnitude,1.0e-12)));
+    float held=mCurvePeakDb[static_cast<size_t>(index)].load(std::memory_order_relaxed);
+    if(levelDb>=held) held=levelDb;
+    else if((mWaveDecimator&31u)==0u) held=std::max(levelDb,held-0.18f);
+    mCurvePeakDb[static_cast<size_t>(index)].store(held,std::memory_order_relaxed);
+  };
+
   for(int s=0;s<nFrames;++s) {
     for(int p=0;p<kNumParams;++p) mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
     const bool fullTrack=mSmooth[kMode]>=0.5;
@@ -198,6 +206,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         const double processedL=bandL[b]*gains[b];
         const double processedR=bandR[b]*gains[b];
         const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
+        updatePeak(2+b,processedLinked);
         const int curveStarts[3]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
         const double curveGain=mBandCurve[b].Process(processedLinked,sr,
                                                       &mSmooth[curveStarts[b]]);
