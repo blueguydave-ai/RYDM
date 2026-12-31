@@ -232,6 +232,10 @@ public:
   static double SegmentValue(double u,double y0,double y1,double bend)
   {
     u=Clamp(u,0.0,1.0);
+    // Extreme handle positions become true step bends; intermediate positions
+    // form smooth convex/concave quadratic Bézier-like segments.
+    if(bend<=-0.98) return u<0.98?y0:y1;
+    if(bend>=0.98) return u<0.02?y0:y1;
     const double linear=y0+(y1-y0)*u;
     const double bow=Clamp(bend,-1.0,1.0)*0.85*4.0*u*(1.0-u);
     return Clamp(linear+bow,0.0,1.0);
