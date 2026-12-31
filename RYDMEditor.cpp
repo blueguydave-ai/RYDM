@@ -128,8 +128,8 @@ public:
     if(width<8.f||height<8.f) return;
 
     for(int i=1;i<4;++i) {
-      const float x=plot.L+width*static_cast<float>(i)*0.25f;
-      const float y=plot.B-height*static_cast<float>(i)*0.25f;
+      const float x=plot.L+width*static_cast<float>(i)/3.f;
+      const float y=plot.B-height*static_cast<float>(i)/3.f;
       g.DrawLine(IColor(35,210,213,217),x,plot.T,x,plot.B,nullptr,0.7f);
       g.DrawLine(IColor(35,210,213,217),plot.L,y,plot.R,y,nullptr,0.7f);
     }
@@ -144,7 +144,7 @@ public:
       const float px=plot.L+static_cast<float>(x)*width;
       const float py=plot.B-static_cast<float>(y)*height;
       // Filled area is deliberately below the transfer contour, never above it.
-      g.FillRect(IColor(34,225,112,70),IRECT(previousX,previousY,px,plot.B));
+      g.FillRect(IColor(34,225,112,70),IRECT(previousX,py,px,plot.B));
       g.DrawLine(kOrange,previousX,previousY,px,py,nullptr,1.8f);
       previousX=px; previousY=py;
     }
@@ -181,8 +181,14 @@ public:
                IRECT(plot.L,plot.T-1.f,plot.L+34.f,plot.T+9.f));
     g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"-18 dB IN",
                IRECT(plot.R-52.f,plot.B-9.f,plot.R,plot.B+1.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0 dB",
-               IRECT(plot.L+width*0.66f-16.f,plot.B+1.f,plot.L+width*0.66f+16.f,plot.B+10.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"-9",
+               IRECT(plot.L+width/3.f-12.f,plot.B+1.f,plot.L+width/3.f+12.f,plot.B+10.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0",
+               IRECT(plot.L+width*2.f/3.f-12.f,plot.B+1.f,plot.L+width*2.f/3.f+12.f,plot.B+10.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-18",
+               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+20.f,plot.B-height/3.f+5.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"0",
+               IRECT(plot.L-1.f,plot.B-height*2.f/3.f-4.f,plot.L+20.f,plot.B-height*2.f/3.f+5.f));
   }
 
   void OnMouseDown(float x,float y,const IMouseMod& mod) override
