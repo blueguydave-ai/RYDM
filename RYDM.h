@@ -14,6 +14,8 @@ enum EParams
   kLowSauce, kLowSauceShape, kLowBounce, kLowBounceShape, kLowTail, kLowTailShape,
   kMidSauce, kMidSauceShape, kMidBounce, kMidBounceShape, kMidTail, kMidTailShape,
   kHighSauce, kHighSauceShape, kHighBounce, kHighBounceShape, kHighTail, kHighTailShape,
+  // Appended to preserve existing parameter IDs and saved automation.
+  kThreshold, kLowThreshold, kMidThreshold, kHighThreshold,
   kNumParams
 };
 
