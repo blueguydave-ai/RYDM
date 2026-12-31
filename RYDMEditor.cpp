@@ -413,6 +413,7 @@ void AttachEditor(IGraphics& g,
   // transfer curves in the DSP.
   const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* names[3]={"LOW","MID","HIGH"};
+  auto expanders=std::make_shared<std::array<BandExpander*,3>>();
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
   auto* fullLabel = new ITextControl(IRECT(70, 350, 430, 372),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
@@ -437,7 +438,7 @@ void AttachEditor(IGraphics& g,
 
   for(int band=0;band<3;++band) {
     const float x=55.f+band*405.f;
-    auto* title=new ITextControl(IRECT(x,555,x+360.f,577),names[band],
+    auto* title=new ITextControl(IRECT(x,540,x+360.f,562),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
@@ -445,10 +446,10 @@ void AttachEditor(IGraphics& g,
     for(int k=0;k<3;++k) {
       const float left=x+10.f+k*115.f;
       addKnob(primaryParams[k],primaryNames[k],
-              IRECT(left,580.f,left+92.f,665.f),fullTrackControls);
+              IRECT(left,565.f,left+92.f,642.f),fullTrackControls);
     }
     auto* expander = new BandExpander(
-      IRECT(x+8.f,670.f,x+352.f,698.f),band,
+      IRECT(x+8.f,646.f,x+352.f,674.f),band,
       [expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
@@ -462,9 +463,9 @@ void AttachEditor(IGraphics& g,
       g.AttachControl(control);
       expander->AddAdvancedControl(control,r);
     };
-    addAdvancedShape(starts[band]+1,IRECT(x+8.f,714.f,x+112.f,739.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+120.f,714.f,x+224.f,739.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+232.f,714.f,x+336.f,739.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+8.f,690.f,x+112.f,715.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+120.f,690.f,x+224.f,715.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+232.f,690.f,x+336.f,715.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
