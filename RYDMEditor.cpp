@@ -164,10 +164,12 @@ public:
       g.FillCircle(IColor(255,232,225,215),px,py,4.4f);
       g.DrawCircle(kOrange,px,py,5.5f,nullptr,1.4f);
     }
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"OUT",
-               IRECT(plot.L,plot.T-1.f,plot.L+24.f,plot.T+9.f));
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"IN",
-               IRECT(plot.R-18.f,plot.B-9.f,plot.R,plot.B+1.f));
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+9 dB",
+               IRECT(plot.L,plot.T-1.f,plot.L+34.f,plot.T+9.f));
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"-18 dB IN",
+               IRECT(plot.R-52.f,plot.B-9.f,plot.R,plot.B+1.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0 dB",
+               IRECT(plot.L+width*0.66f-16.f,plot.B+1.f,plot.L+width*0.66f+16.f,plot.B+10.f));
   }
 
   void OnMouseDown(float x,float y,const IMouseMod& mod) override
