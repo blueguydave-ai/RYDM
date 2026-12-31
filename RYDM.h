@@ -16,6 +16,7 @@ enum EParams
   kHighSauce, kHighSauceShape, kHighBounce, kHighBounceShape, kHighTail, kHighTailShape,
   // Appended to preserve existing parameter IDs and saved automation.
   kThreshold, kLowThreshold, kMidThreshold, kHighThreshold,
+  kTension, kLowTension, kMidTension, kHighTension,
   kNumParams
 };
 
@@ -35,6 +36,9 @@ private:
   double mSmooth[kNumParams] {};
   RYDMThreeBandSplitter mBandSplit[2];
   rydm::BandDynamics mBandDynamics[3];
+  rydm::DynamicTension mBandTension[3];
+  rydm::DynamicTension mGlobalTension;
+  rydm::DynamicTension mIndividualTension;
   RYDMChilliOversampler mOversampler;
   RYDMLookaheadLimiter mLimiter;
 
