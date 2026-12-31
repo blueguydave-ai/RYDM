@@ -9,6 +9,92 @@
 using namespace iplug::igraphics;
 
 namespace rydm_ui {
+
+class BandExpander final : public IControl
+{
+public:
+  using ExpandCallback = std::function<void(int)>;
+
+  BandExpander(const IRECT& bounds, int index, ExpandCallback callback)
+  : IControl(bounds), mIndex(index), mExpandCallback(std::move(callback)) {}
+
+  void AddAdvancedControl(IControl* control, const IRECT& expandedRect)
+  {
+    if (!control) return;
+    control->Hide(true);
+    control->SetTargetAndDrawRECTs(expandedRect.GetTranslated(0.f, -22.f));
+    mAdvanced.push_back(control);
+    mExpandedRects.push_back(expandedRect);
+  }
+
+  void Collapse()
+  {
+    if (!mTargetOpen) return;
+    AnimateTo(false);
+  }
+
+  void OnMouseDown(float, float, const IMouseMod&) override
+  {
+    const bool open = !mTargetOpen;
+    if (open && mExpandCallback) mExpandCallback(mIndex);
+    AnimateTo(open);
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    const float panelTop = mRECT.B + 2.f;
+    const float panelBottom = panelTop + 145.f * mProgress;
+    if (mProgress > 0.001f)
+      g.FillRect(IColor(static_cast<int>(82.f * mProgress), 27, 29, 31),
+                 IRECT(mRECT.L, panelTop, mRECT.R, panelBottom));
+
+    g.DrawText(IText(9.f, kMuted, "Roboto-Regular", EAlign::Near),
+               mTargetOpen ? "ADVANCED  -" : "ADVANCED  +", mRECT.GetPadded(10.f, 0.f));
+  }
+
+private:
+  void AnimateTo(bool open)
+  {
+    mTargetOpen = open;
+    mStartProgress = mProgress;
+    mTargetProgress = open ? 1.f : 0.f;
+    if (open) {
+      for (auto* control : mAdvanced) {
+        if (control) control->Hide(false);
+      }
+    }
+    SetAnimation([this](IControl* caller) {
+      const double raw = caller->GetAnimationProgress();
+      const float t = static_cast<float>(Clamp(raw, 0.0, 1.0));
+      mProgress = mStartProgress + (mTargetProgress - mStartProgress) * t;
+      for (size_t i = 0; i < mAdvanced.size(); ++i) {
+        if (!mAdvanced[i]) continue;
+        const IRECT& target = mExpandedRects[i];
+        const float y = target.T - 22.f * (1.f - mProgress);
+        mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L, y, target.R, y + target.H()));
+        mAdvanced[i]->SetDirty(false);
+      }
+      if (raw > 1.0) {
+        mProgress = mTargetProgress;
+        if (!mTargetOpen) {
+          for (auto* control : mAdvanced)
+            if (control) control->Hide(true);
+        }
+        caller->OnEndAnimation();
+      }
+      caller->SetDirty(false);
+    }, 230);
+  }
+
+  int mIndex = 0;
+  ExpandCallback mExpandCallback;
+  std::vector<IControl*> mAdvanced;
+  std::vector<IRECT> mExpandedRects;
+  float mProgress = 0.f, mStartProgress = 0.f, mTargetProgress = 0.f;
+  bool mTargetOpen = false;
+};
+
+
 void AttachEditor(IGraphics& g,
                   RYDMReactor*& reactor,
                   const std::atomic<float>* inputWave,
@@ -82,34 +168,69 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
-  // Full Track: five independent controls in each frequency band.
+  // Full Track: three primary controls per band. Threshold, TENSION and
+  // response selectors live in a smooth, single-open advanced accordion.
   const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
   const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
   const char* names[3]={"LOW","MID","HIGH"};
-  const char* knobNames[5]={"SAUCE","BOUNCE","TAIL","THRESHOLD","TENSION"};
-  for(int band=0;band<3;++band) {
-    const float x=70.f+band*390.f;
-    auto* title=new ITextControl(IRECT(x,410,x+345.f,444),names[band],IText(15.f,kText,"Roboto-Regular"));
-    g.AttachControl(title); fullTrackControls.push_back(title);
-    const int params[5]={starts[band],starts[band]+2,starts[band]+4,thresholdParams[band],tensionParams[band]};
-    for(int k=0;k<5;++k) {
-      const float left=x+k*69.f;
-      addKnob(params[k],knobNames[k],IRECT(left,455,left+65.f,520),fullTrackControls);
-    }
-    addShape(starts[band]+1,IRECT(x,535,x+65.f,566),fullTrackControls);
-    addShape(starts[band]+3,IRECT(x+69.f,535,x+134.f,566),fullTrackControls);
-    addShape(starts[band]+5,IRECT(x+138.f,535,x+203.f,566),fullTrackControls);
-  }
+  const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
+  std::array<BandExpander*,3> expanders{};
 
-  addKnob(kSaturation,"SATURATION",IRECT(570,625,680,735),fullTrackControls);
-  addKnob(kTension,"GLOBAL TENSION",IRECT(720,625,830,735),fullTrackControls);
-
-  auto* fullLabel = new ITextControl(IRECT(70, 653, 370, 681),
+  auto* fullLabel = new ITextControl(IRECT(70, 392, 430, 420),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
-                                     IText(10.f, kMuted));
+                                     IText(10.f, kMuted, "Roboto-Regular"));
   g.AttachControl(fullLabel);
   fullTrackControls.push_back(fullLabel);
+
+  addKnob(kSaturation,"SATURATION",IRECT(1010,382,1095,472),fullTrackControls);
+  addKnob(kTension,"GLOBAL TENSION",IRECT(1120,382,1205,472),fullTrackControls);
+
+  for(int band=0;band<3;++band) {
+    const float x=55.f+band*405.f;
+    auto* title=new ITextControl(IRECT(x,425,x+360.f,449),names[band],
+                                 IText(14.f,kText,"Roboto-Regular"));
+    g.AttachControl(title);
+    fullTrackControls.push_back(title);
+
+    const int primaryParams[3]={starts[band],starts[band]+2,starts[band]+4};
+    for(int k=0;k<3;++k) {
+      const float left=x+10.f+k*115.f;
+      addKnob(primaryParams[k],primaryNames[k],
+              IRECT(left,458.f,left+92.f,558.f),fullTrackControls);
+    }
+
+    auto* expander = new BandExpander(
+      IRECT(x+8.f,565.f,x+352.f,595.f), band,
+      [&expanders](int active) {
+        for(int other=0;other<3;++other)
+          if(other!=active && expanders[other]) expanders[other]->Collapse();
+      });
+    expanders[band]=expander;
+    g.AttachControl(expander);
+    fullTrackControls.push_back(expander);
+
+    auto addAdvancedKnob = [&](int param,const char* label,const IRECT& r) {
+      auto* c = new IVKnobControl(r,param,label,KnobStyle(),false,false);
+      g.AttachControl(c);
+      fullTrackControls.push_back(c);
+      expander->AddAdvancedControl(c,r);
+    };
+    auto addAdvancedShape = [&](int param,const IRECT& r) {
+      auto* c = new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",TabStyle());
+      g.AttachControl(c);
+      fullTrackControls.push_back(c);
+      expander->AddAdvancedControl(c,r);
+    };
+
+    addAdvancedKnob(thresholdParams[band],"THRESHOLD",
+                    IRECT(x+18.f,615.f,x+100.f,706.f));
+    addAdvancedKnob(tensionParams[band],"TENSION",
+                    IRECT(x+112.f,615.f,x+194.f,706.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+205.f,625.f,x+250.f,655.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+205.f,665.f,x+250.f,695.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+260.f,645.f,x+340.f,675.f));
+  }
 
   // Individual Track is the default parameter state; hide the inactive bank
   // immediately instead of waiting for the first idle callback.
