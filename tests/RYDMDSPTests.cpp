@@ -204,15 +204,18 @@ int main()
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
-    rydm::DynamicTransferCurve defaultQuietProcessor, gateProcessor, inRangeGateProcessor;
-    double quietGain=1.0, gateGain=1.0, inRangeGateGain=1.0;
+    rydm::DynamicTransferCurve defaultQuietProcessor, defaultAtFloorProcessor;
+    rydm::DynamicTransferCurve gateProcessor, inRangeGateProcessor;
+    double quietGain=1.0, atFloorGain=1.0, gateGain=1.0, inRangeGateGain=1.0;
+    constexpr double minus18Db=0.12589254117941673;
     for(int n=0;n<24000;++n) {
       quietGain=defaultQuietProcessor.Process(0.05,48000.0,neutral);
+      atFloorGain=defaultAtFloorProcessor.Process(minus18Db,48000.0,neutral);
       gateGain=gateProcessor.Process(0.05,48000.0,gated);
       inRangeGateGain=inRangeGateProcessor.Process(0.20,48000.0,gated);
     }
-    Require(quietGain>0.95,
-            "default curve preserves material below the displayed input range");
+    Require(quietGain>0.95 && atFloorGain>0.95,
+            "default curve preserves material below and exactly at the graph floor");
     Require(gateGain<0.001 && inRangeGateGain<0.001,
             "a flat transfer segment at the graph floor hard-gates both quiet and in-range material");
 
