@@ -79,6 +79,7 @@ public:
         mSauceRelease[i]=OnePole(releaseTimes[i],sr);
       }
       mOutputGainAttack=OnePole(0.00035,sr);
+      mOutputGainRetrigger=OnePole(0.0030,sr);
       mOutputGainRelease=OnePole(0.0250,sr);
     }
     const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
@@ -178,7 +179,9 @@ public:
     // Sauce and tail modulation are applied to the audio sample. Smooth their
     // combined gain independently so large Sauce settings cannot create a
     // sample-to-sample gain discontinuity (click/pop), in either track mode.
-    const double gainCoeff=transientGain>mAppliedGain?mOutputGainAttack:mOutputGainRelease;
+    const double attackCoeff=(newTransient && mTailMask>0.05)
+      ? mOutputGainRetrigger : mOutputGainAttack;
+    const double gainCoeff=transientGain>mAppliedGain?attackCoeff:mOutputGainRelease;
     mAppliedGain+=gainCoeff*(transientGain-mAppliedGain);
     return input*mAppliedGain*releaseGain;
   }
@@ -202,7 +205,8 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
-  double mOutputGainAttack=0.0, mOutputGainRelease=0.0, mAppliedGain=1.0;
+  double mOutputGainAttack=0.0, mOutputGainRetrigger=0.0;
+  double mOutputGainRelease=0.0, mAppliedGain=1.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
