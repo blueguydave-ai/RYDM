@@ -186,6 +186,20 @@ int main()
     }
     Require(compressedGain<neutralGain*0.95,
             "moving the graph threshold/ratio changes actual DSP output gain");
+
+    rydm::DynamicTransferCurve movingCurve;
+    double previousGain=1.0;
+    double largestParameterStep=0.0;
+    for(int n=0;n<48000;++n) {
+      const double* activeCurve=n<24000?neutral:compressed;
+      const double gain=movingCurve.Process(0.8,48000.0,activeCurve);
+      if(n>=23999 && n<=24500)
+        largestParameterStep=std::max(largestParameterStep,std::abs(gain-previousGain));
+      previousGain=gain;
+    }
+    Require(largestParameterStep<0.01,
+            "live curve changes produce smooth gain transitions without zipper steps");
+
     double gated[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
