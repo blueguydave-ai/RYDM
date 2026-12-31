@@ -330,6 +330,12 @@ public:
                  labels[i],r);
     }
   }
+  void Hide(bool hide) override
+  {
+    IControl::Hide(hide);
+    for(int i=0;i<4;++i)
+      if(mBanks[i]) mBanks[i]->Hide(hide || i!=mSelected);
+  }
   void OnMouseDown(float x,float,const IMouseMod&) override
   {
     const float w=(mRECT.R-mRECT.L)/4.f;
