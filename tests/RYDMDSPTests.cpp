@@ -188,7 +188,7 @@ int main()
             "moving the graph threshold/ratio changes actual DSP output gain");
     double gated[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
-      0.50,0.50,0.50,0.50,0.50,0.50,0.50,0.50
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
     rydm::DynamicTransferCurve defaultQuietProcessor, gateProcessor, inRangeGateProcessor;
     double quietGain=1.0, gateGain=1.0, inRangeGateGain=1.0;
