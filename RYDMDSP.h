@@ -70,6 +70,8 @@ public:
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
       mTailMaskSlew = OnePole(0.0030, sr);
+      mTransientProtectAttack = OnePole(0.00008, sr);
+      mTransientProtectRelease = OnePole(0.0020, sr);
       mThresholdWeightAttack = OnePole(0.0015, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
       static constexpr double attackTimes[3]={0.00010,0.00035,0.00150};
@@ -168,20 +170,28 @@ public:
     const int shape = static_cast<int>(Clamp(sauceShape, 0, 2));
     const double sauceAttackCoeff = transientMask > mAttackWeight ? mSauceAttack[shape] : mSauceRelease[shape];
     mAttackWeight += sauceAttackCoeff * (transientMask - mAttackWeight);
+    const double protectCoeff = transientMask > mTransientProtection
+      ? mTransientProtectAttack : mTransientProtectRelease;
+    mTransientProtection += protectCoeff * (transientMask - mTransientProtection);
 
     // Avoid an expensive dB conversion on the common neutral-Sauce path.
     const double attackGain = std::abs(sauceDb) < 1.0e-9
       ? 1.0 : std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
-    const double releaseGain = (mTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
-      ? 1.0 : 1.0 + mTailMask * (mTailGain - 1.0);
+    const double tailAttenuation = 1.0 + mTailMask * (mTailGain - 1.0);
+    // A newly arriving transient must not inherit attenuation from the
+    // previous note's release. A short protection envelope lifts old tail
+    // reduction around the new attack without a hard gain reset.
+    const double releaseGain = 1.0 + (tailAttenuation - 1.0) *
+      (1.0 - mTransientProtection);
 
     // Sauce and tail modulation are applied to the audio sample. Smooth their
     // combined gain independently so large Sauce settings cannot create a
     // sample-to-sample gain discontinuity (click/pop), in either track mode.
-    const double gainAttackCoeff=(newTransient && mTailMask>0.05)
-      ? mOutputGainRetrigger : mOutputGainAttack;
-    const double gainCoeff=transientGain>mAppliedGain?gainAttackCoeff:mOutputGainRelease;
+    // Keep the attack path fast even on retriggers; release attenuation is
+    // handled independently and must not slow Sauce's onset response.
+    const double gainCoeff=transientGain>mAppliedGain
+      ? mOutputGainAttack : mOutputGainRelease;
     mAppliedGain+=gainCoeff*(transientGain-mAppliedGain);
     return input*mAppliedGain*releaseGain;
   }
@@ -205,8 +215,9 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
-  double mOutputGainAttack=0.0, mOutputGainRetrigger=0.0;
-  double mOutputGainRelease=0.0, mAppliedGain=1.0;
+  double mTransientProtectAttack = 0.0, mTransientProtectRelease = 0.0;
+  double mTransientProtection = 0.0;
+  double mOutputGainAttack=0.0, mOutputGainRelease=0.0, mAppliedGain=1.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
