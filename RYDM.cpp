@@ -48,17 +48,20 @@ RYDM::RYDM(const InstanceInfo& info)
     GetParam(tensionParams[b])->InitDouble((std::string(bands[b])+" Tension").c_str(),0.0,-100.0,100.0,0.1,"%");
   }
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
+  const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
   const char* curveNames[5]={"Individual Curve","Global Curve","Low Curve","Mid Curve","High Curve"};
-  const char* curveFields[14]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
-                               "Point 3 Input","Point 3 Output","Point 4 Input","Point 4 Output",
-                               "Point 5 Input","Point 5 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
-  const double curveDefaults[14]={0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
-                                  0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50};
+  const char* curveFields[10]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
+                               "Point 3 Input","Point 3 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
+  const double curveDefaults[10]={0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,0.50,0.50,0.50,0.50};
   for(int c=0;c<5;++c) {
-    for(int p=0;p<rydm::TransferCurve::kParameterCount;++p) {
+    for(int p=0;p<10;++p) {
       const std::string name=std::string(curveNames[c])+" "+curveFields[p];
       GetParam(curveStarts[c]+p)->InitDouble(name.c_str(),curveDefaults[p],0.0,1.0,0.001);
     }
+    GetParam(curveExtraStarts[c])->InitDouble((std::string(curveNames[c])+" Point 4 Input").c_str(),0.0,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+1)->InitDouble((std::string(curveNames[c])+" Point 4 Output").c_str(),0.0,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+2)->InitDouble((std::string(curveNames[c])+" Point 5 Input").c_str(),0.0,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+3)->InitDouble((std::string(curveNames[c])+" Point 5 Output").c_str(),0.0,0.0,1.0,0.001);
   }
 
   for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
