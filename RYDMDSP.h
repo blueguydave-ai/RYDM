@@ -209,10 +209,10 @@ private:
   bool mTailActive = false, mArmed = true;
 };
 
-// Editable dB-domain input/output transfer envelope. The initial three
-// anchors are (-18,-18), (0,0), and (+9,0); all three are movable.
-// Two additional anchors can be added by the editor. Four segment bends
-// provide smooth curved responses. The same evaluator is used by the DSP.
+// Editable input/output transfer envelope. Its companded amplitude axes
+// span exact silence (-infinity dB) through +9 dB. The initial anchors are
+// (-infinity,-infinity), (0,0), and (+9,0); all three remain movable.
+// Two additional anchors and four segment bends are supported.
 class TransferCurve
 {
 public:
