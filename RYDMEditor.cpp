@@ -235,7 +235,11 @@ public:
       }
       if(cycleSegment>=0) {
         const int current=static_cast<int>(std::round(values[14+cycleSegment]));
-        SetValueFromUserInput((current+1)%5,14+cycleSegment);
+        const int next=(current+1)%5;
+        const IParam* typeParam=GetParam(14+cycleSegment);
+        const double normalizedValue=typeParam?typeParam->ToNormalized(static_cast<double>(next))
+                                               :static_cast<double>(next)/4.0;
+        SetValueFromUserInput(normalizedValue,14+cycleSegment);
         mDragKind=0;
         return;
       }
@@ -330,7 +334,15 @@ private:
   std::array<double,rydm::TransferCurve::kParameterCount> ReadValues() const
   {
     std::array<double,rydm::TransferCurve::kParameterCount> values{};
-    for(int i=0;i<NVals();++i) values[static_cast<size_t>(i)]=GetValue(i);
+    for(int i=0;i<NVals();++i) {
+      const double normalized=GetValue(i);
+      if(i>=14) {
+        const IParam* param=GetParam(i);
+        values[static_cast<size_t>(i)]=param?param->FromNormalized(normalized):normalized*4.0;
+      } else {
+        values[static_cast<size_t>(i)]=normalized;
+      }
+    }
     return values;
   }
   static double Clamp01(double value) { return std::max(0.0,std::min(1.0,value)); }
