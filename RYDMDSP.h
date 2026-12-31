@@ -208,18 +208,23 @@ public:
   static constexpr double kMinDb = -18.0;
   static constexpr double kMaxDb = 9.0;
 
-  static void GetPoints(const double* p,double* x,double* y,int& count)
+  static void GetPoints(const double* p,double* x,double* y,int& count,int* slots=nullptr)
   {
     count=0;
     for(int slot=0;slot<5;++slot) {
       const double px=Clamp(p[slot*2],0.0,1.0);
       const double py=Clamp(p[slot*2+1],0.0,1.0);
       if(slot<3 || px>1.0e-4) {
-        x[count]=px; y[count]=py; ++count;
+        int at=count++;
+        while(at>0 && x[at-1]>px) {
+          x[at]=x[at-1]; y[at]=y[at-1];
+          if(slots) slots[at]=slots[at-1];
+          --at;
+        }
+        x[at]=px; y[at]=py;
+        if(slots) slots[at]=slot;
       }
     }
-    // The editor constrains horizontal ordering; retain a safe minimum span
-    // in the DSP in case automation restores crossed points.
     for(int i=1;i<count;++i)
       x[i]=Clamp(x[i],x[i-1]+0.001,1.0-(count-1-i)*0.001);
   }
