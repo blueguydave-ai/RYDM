@@ -204,7 +204,7 @@ private:
 class TransferCurve
 {
 public:
-  static constexpr int kParameterCount = 14;
+  static constexpr int kParameterCount = 18;
   static constexpr double kMinDb = -18.0;
   static constexpr double kMaxDb = 9.0;
 
