@@ -274,6 +274,8 @@ public:
       mDetectorRelease=OnePole(0.080,sr);
       mGainAttack=OnePole(0.0005,sr);
       mGainRelease=OnePole(0.0060,sr);
+      mGateClose=OnePole(0.0250,sr);
+      mGateOpen=OnePole(0.0010,sr);
     }
 
     const double magnitude=std::isfinite(linkedMagnitude)
@@ -294,24 +296,32 @@ public:
     const bool gateInsideRange=levelDb>=TransferCurve::kMinDb && outputY<=1.0e-4;
     const bool gateBelowRange=levelDb<TransferCurve::kMinDb &&
       curve[1]<=1.0e-4 && curve[3]<=1.0e-4;
-    const double requestedGainDb=(activeSignal && (gateInsideRange||gateBelowRange))
+    const bool gateActive=activeSignal && (gateInsideRange||gateBelowRange);
+    const double requestedGainDb=gateActive
       ? -96.0 : (levelDb<TransferCurve::kMinDb
         ? 0.0 : Clamp(outputDb-levelDb,-96.0,36.0));
 
-    // More attenuation uses the fast coefficient; recovery is deliberately
-    // slower to avoid chatter around a threshold or a rapidly moving signal.
-    const double gainCoeff=requestedGainDb<mGainDb?mGainAttack:mGainRelease;
+    // Compressor gain reduction is fast and recovery is slower. A gate uses
+    // the opposite timing: close gradually to avoid clicks, then open quickly
+    // when the signal returns. Detector release prevents rapid threshold chatter.
+    double gainCoeff= requestedGainDb<mGainDb ? mGainAttack : mGainRelease;
+    if(gateActive && requestedGainDb<mGainDb)
+      gainCoeff=mGateClose;
+    else if(mGateActive && !gateActive && requestedGainDb>mGainDb)
+      gainCoeff=mGateOpen;
+    mGateActive=gateActive;
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     if(!std::isfinite(mGainDb)) mGainDb=0.0;
     return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
   }
 
-  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; }
+  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; }
 
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorAttack=0.0,mDetectorRelease=0.0;
-  double mGainAttack=0.0,mGainRelease=0.0;
+  double mGainAttack=0.0,mGainRelease=0.0,mGateClose=0.0,mGateOpen=0.0;
+  bool mGateActive=false;
 };
 
 // Complementary crossover: low + mid + high reconstructs the input exactly.
