@@ -353,7 +353,7 @@ public:
       mSampleRate=sr;
       mDetectorAttack=OnePole(0.0015,sr);
       mDetectorRelease=OnePole(0.080,sr);
-      mGainAttack=OnePole(0.0005,sr);
+      mGainAttack=OnePole(0.0015,sr);
       mGainRelease=OnePole(0.0060,sr);
       mGateClose=OnePole(0.0250,sr);
       mGateOpen=OnePole(0.0010,sr);
