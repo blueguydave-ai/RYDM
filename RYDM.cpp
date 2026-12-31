@@ -155,6 +155,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const double paramCoeff=1.0-std::exp(-1.0/(0.012*sr));
   const double limiterRelease=1.0-std::exp(-1.0/(0.080*sr));
   const double ceiling=DbToGain(-1.0);
+  const unsigned waveStride=static_cast<unsigned>(std::max(1.0,std::round(sr/1500.0)));
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
@@ -172,7 +173,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const float levelDb=static_cast<float>(20.0*std::log10(std::max(magnitude,1.0e-12)));
     float held=mCurvePeakDb[static_cast<size_t>(index)].load(std::memory_order_relaxed);
     if(levelDb>=held) held=levelDb;
-    else if((mWaveDecimator&31u)==0u) held=std::max(levelDb,held-0.18f);
+    else if((mWaveDecimator%waveStride)==0u) held=std::max(levelDb,held-0.18f);
     mCurvePeakDb[static_cast<size_t>(index)].store(held,std::memory_order_relaxed);
   };
 
@@ -273,10 +274,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const float actualOutputDb=static_cast<float>(20.0*std::log10(std::max(actualOutputPeak,1.0e-12)));
     float heldOutputDb=mOutputPeakDb.load(std::memory_order_relaxed);
     if(actualOutputDb>=heldOutputDb) heldOutputDb=actualOutputDb;
-    else if((mWaveDecimator&31u)==0u) heldOutputDb=std::max(actualOutputDb,heldOutputDb-0.18f);
+    else if((mWaveDecimator%waveStride)==0u) heldOutputDb=std::max(actualOutputDb,heldOutputDb-0.18f);
     mOutputPeakDb.store(heldOutputDb,std::memory_order_relaxed);
 
-    if((mWaveDecimator++ & 31u)==0u) {
+    if((mWaveDecimator++ % waveStride)==0u) {
       const unsigned wi=mWaveWrite.load(std::memory_order_relaxed)%RYDMReactor::kSamples;
       mInputWave[wi].store(static_cast<float>(dry[0]),std::memory_order_relaxed);
       mOutputWave[wi].store(static_cast<float>(limited[0]),std::memory_order_relaxed);
