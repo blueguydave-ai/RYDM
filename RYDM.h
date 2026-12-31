@@ -34,6 +34,15 @@ enum EParams
   RYDM_CURVE_EXTRA_PARAM_BLOCK(kMidCurve)
   RYDM_CURVE_EXTRA_PARAM_BLOCK(kHighCurve)
 #undef RYDM_CURVE_EXTRA_PARAM_BLOCK
+  // Segment curve types are appended so existing automation and saved projects
+  // retain every earlier parameter ID.
+#define RYDM_CURVE_TYPE_PARAM_BLOCK(prefix) prefix##Type0, prefix##Type1, prefix##Type2, prefix##Type3,
+  RYDM_CURVE_TYPE_PARAM_BLOCK(kIndividualCurve)
+  RYDM_CURVE_TYPE_PARAM_BLOCK(kMasterCurve)
+  RYDM_CURVE_TYPE_PARAM_BLOCK(kLowCurve)
+  RYDM_CURVE_TYPE_PARAM_BLOCK(kMidCurve)
+  RYDM_CURVE_TYPE_PARAM_BLOCK(kHighCurve)
+#undef RYDM_CURVE_TYPE_PARAM_BLOCK
   kNumParams
 };
 
