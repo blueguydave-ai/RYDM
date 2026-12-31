@@ -29,6 +29,7 @@ RYDM::RYDM(const InstanceInfo& info)
   GetParam(kTailShape)->InitEnum("Individual Tail Response",1,{"Sharp","Medium","Slow"});
   GetParam(kFrequency)->InitEnum("Individual Frequency",3,{"Low","Mid","High","All"});
   GetParam(kSaturation)->InitPercentage("Saturation",0.0,0.0,100.0);
+  GetParam(kThreshold)->InitDouble("Individual Threshold",-36.0,-60.0,0.0,0.1,"dB");
 
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* bands[3]={"Low","Mid","High"};
@@ -40,6 +41,8 @@ RYDM::RYDM(const InstanceInfo& info)
     GetParam(p+3)->InitEnum((std::string(bands[b])+" Bounce Response").c_str(),1,{"Sharp","Medium","Slow"});
     GetParam(p+4)->InitDouble((std::string(bands[b])+" Tail").c_str(),0.0,-100.0,100.0,0.1,"%");
     GetParam(p+5)->InitEnum((std::string(bands[b])+" Tail Response").c_str(),1,{"Sharp","Medium","Slow"});
+    const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
+    GetParam(thresholdParams[b])->InitDouble((std::string(bands[b])+" Threshold").c_str(),-36.0,-60.0,0.0,0.1,"dB");
   }
   for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
 
@@ -151,19 +154,22 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     for(int b=0;b<3;++b) linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b]));
     double gains[3]={1.0,1.0,1.0};
     for(int b=0;b<3;++b) {
-      double sauce,bounce,tail; int sauceShape,bounceShape,tailShape;
+      double sauce,bounce,tail,thresholdDb; int sauceShape,bounceShape,tailShape;
       if(fullTrack) {
         const int p=bandStarts[b];
         sauce=mSmooth[p];sauceShape=static_cast<int>(std::round(mSmooth[p+1]));
         bounce=mSmooth[p+2];bounceShape=static_cast<int>(std::round(mSmooth[p+3]));
         tail=mSmooth[p+4];tailShape=static_cast<int>(std::round(mSmooth[p+5]));
+        const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
+        thresholdDb=mSmooth[thresholdParams[b]];
       } else {
         sauce=mSmooth[kSauce];sauceShape=static_cast<int>(std::round(mSmooth[kSauceShape]));
         bounce=mSmooth[kBounce];bounceShape=static_cast<int>(std::round(mSmooth[kBounceShape]));
         tail=mSmooth[kTail];tailShape=static_cast<int>(std::round(mSmooth[kTailShape]));
+        thresholdDb=mSmooth[kThreshold];
       }
       const bool selected=fullTrack||frequency==3||frequency==b;
-      const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape);
+      const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
       gains[b]=selected?bandGain:1.0;
     }
     for(int c=0;c<nOutChans;++c) {
