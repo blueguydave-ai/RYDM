@@ -78,7 +78,7 @@ RYDM::RYDM(const InstanceInfo& info)
     mIndividualControls.clear();
     mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
-                          &mWaveWrite, mCurvePeakDb.data(), mIndividualControls, mFullTrackControls);
+                          &mWaveWrite, mCurvePeakDb.data(), &mOutputPeakDb, mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
   };
 #endif
