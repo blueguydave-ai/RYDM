@@ -355,7 +355,7 @@ public:
       mDetectorRelease=OnePole(0.080,sr);
       mGainAttack=OnePole(0.0015,sr);
       mGainRelease=OnePole(0.0060,sr);
-      mGateClose=OnePole(0.0250,sr);
+      mGateClose=OnePole(0.0400,sr);
       mGateOpen=OnePole(0.0010,sr);
     }
 
