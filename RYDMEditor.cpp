@@ -115,7 +115,7 @@ public:
                      parameterBase+8,parameterBase+9}),
     mLabel(label?label:"CURVE"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag anchors to set input/output dB. Double-click to add a point; right-click a point to remove it or reset the curve.");
+    SetTooltip("Drag anchors to set input/output levels. Double-click to add a point; right-click an optional point to remove it or right-click empty space to reset. A flat segment on the bottom line closes the gate.");
   }
 
   void Draw(IGraphics& g) override
@@ -195,8 +195,8 @@ public:
                IRECT(plot.L+width/3.f-12.f,plot.B+1.f,plot.L+width/3.f+12.f,plot.B+10.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0",
                IRECT(plot.L+width*2.f/3.f-12.f,plot.B+1.f,plot.L+width*2.f/3.f+12.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-18",
-               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+20.f,plot.B-height/3.f+5.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"MUTE",
+               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+28.f,plot.B-height/3.f+5.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"0",
                IRECT(plot.L-1.f,plot.B-height*2.f/3.f-4.f,plot.L+20.f,plot.B-height*2.f/3.f+5.f));
   }
