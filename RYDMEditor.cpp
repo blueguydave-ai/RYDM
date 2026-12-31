@@ -176,6 +176,9 @@ public:
       const float py=plot.B-static_cast<float>(nodeY[i])*height;
       g.FillCircle(IColor(255,232,225,215),px,py,4.4f);
       g.DrawCircle(kOrange,px,py,5.5f,nullptr,1.4f);
+      if(nodeSlots[i]==1)
+        g.DrawText(IText(7.f,kOrange,"Roboto-Regular"),"THRESHOLD",
+                   IRECT(px+7.f,py-15.f,px+72.f,py-5.f));
     }
     g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+9 dB",
                IRECT(plot.L,plot.T-1.f,plot.L+34.f,plot.T+9.f));
