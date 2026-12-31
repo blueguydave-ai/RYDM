@@ -282,8 +282,6 @@ public:
       const double py=Clamp01((plot.B-y)/std::max(1.f,plot.B-plot.T));
       SetValueFromUserInput(px,slot*2);
       SetValueFromUserInput(py,slot*2+1);
-    } else {
-      for(int i=0;i<NVals();++i) SetValueToDefault(i);
     }
     mDragKind=0;
   }
