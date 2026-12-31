@@ -272,11 +272,11 @@ public:
       mGainRelease=OnePole(0.045,sr);
     }
     const double magnitude=std::max(0.0,linkedMagnitude);
-    const double power=magnitude*magnitude;
-    const double detectorCoeff=power>mPowerEnvelope?mDetectorAttack:mDetectorRelease;
-    mPowerEnvelope+=detectorCoeff*(power-mPowerEnvelope);
-    const double rms=std::sqrt(std::max(0.0,mPowerEnvelope));
-    const double levelDb=20.0*std::log10(std::max(rms,1.0e-12));
+    // Peak-envelope detection keeps the transfer curve aligned with the live
+    // dBFS peak marker shown in the editor, rather than using an RMS level.
+    const double detectorCoeff=magnitude>mPeakEnvelope?mDetectorAttack:mDetectorRelease;
+    mPeakEnvelope+=detectorCoeff*(magnitude-mPeakEnvelope);
+    const double levelDb=20.0*std::log10(std::max(mPeakEnvelope,1.0e-12));
     const double inputX=Clamp((levelDb-TransferCurve::kMinDb)/
       (TransferCurve::kMaxDb-TransferCurve::kMinDb),0.0,1.0);
     const double outputY=TransferCurve::Evaluate(inputX,curve);
@@ -290,9 +290,9 @@ public:
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     return std::pow(10.0,mGainDb/20.0);
   }
-  void Reset() { mPowerEnvelope=0.0; mGainDb=0.0; }
+  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; }
 private:
-  double mSampleRate=0.0,mPowerEnvelope=0.0,mGainDb=0.0;
+  double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorAttack=0.0,mDetectorRelease=0.0;
   double mGainAttack=0.0,mGainRelease=0.0;
 };
