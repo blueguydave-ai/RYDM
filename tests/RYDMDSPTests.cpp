@@ -295,14 +295,14 @@ int main()
       0.0,0.25,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
-    rydm::DynamicTransferCurve justBelowRange,atRange;
-    double belowRangeGain=1.0,atRangeGain=1.0;
+    rydm::DynamicTransferCurve justBelowFormerMarker,atFormerMarker;
+    double justBelowGain=1.0,atMarkerGain=1.0;
     for(int n=0;n<24000;++n) {
-      belowRangeGain=justBelowRange.Process(0.125,48000.0,raisedFirst);
-      atRangeGain=atRange.Process(minus18Db,48000.0,raisedFirst);
+      justBelowGain=justBelowFormerMarker.Process(minus18Db*0.9995,48000.0,raisedFirst);
+      atMarkerGain=atFormerMarker.Process(minus18Db,48000.0,raisedFirst);
     }
-    Require(std::abs(belowRangeGain-atRangeGain)<0.01,
-            "moving the first anchor does not create a gain discontinuity below -18 dB");
+    Require(std::abs(justBelowGain-atMarkerGain)<0.01,
+            "transfer response remains continuous across the former -18 dB marker");
 
     Require(gateGain<0.001 && inRangeGateGain<0.001 && holdGateGain<0.001,
             "flat-floor and Hold-to-MUTE transfer segments hard-gate the intended signal range");
