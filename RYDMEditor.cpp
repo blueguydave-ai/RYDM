@@ -144,7 +144,7 @@ public:
       const float px=plot.L+static_cast<float>(x)*width;
       const float py=plot.B-static_cast<float>(y)*height;
       // Filled area is deliberately below the transfer contour, never above it.
-      g.FillRect(IColor(34,225,112,70),IRECT(previousX,py,px,plot.B));
+      g.FillRect(IColor(34,225,112,70),IRECT(previousX,std::max(previousY,py),px,plot.B));
       g.DrawLine(kOrange,previousX,previousY,px,py,nullptr,1.8f);
       previousX=px; previousY=py;
     }
