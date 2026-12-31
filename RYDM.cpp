@@ -30,6 +30,7 @@ RYDM::RYDM(const InstanceInfo& info)
   GetParam(kFrequency)->InitEnum("Individual Frequency",3,{"Low","Mid","High","All"});
   GetParam(kSaturation)->InitPercentage("Saturation",0.0,0.0,100.0);
   GetParam(kThreshold)->InitDouble("Individual Threshold",-36.0,-60.0,0.0,0.1,"dB");
+  GetParam(kTension)->InitDouble("Individual Tension",0.0,-100.0,100.0,0.1,"%");
 
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* bands[3]={"Low","Mid","High"};
@@ -43,6 +44,8 @@ RYDM::RYDM(const InstanceInfo& info)
     GetParam(p+5)->InitEnum((std::string(bands[b])+" Tail Response").c_str(),1,{"Sharp","Medium","Slow"});
     const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
     GetParam(thresholdParams[b])->InitDouble((std::string(bands[b])+" Threshold").c_str(),-36.0,-60.0,0.0,0.1,"dB");
+    const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
+    GetParam(tensionParams[b])->InitDouble((std::string(bands[b])+" Tension").c_str(),0.0,-100.0,100.0,0.1,"%");
   }
   for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
 
@@ -69,6 +72,9 @@ void RYDM::OnReset()
   Plugin::OnReset();
   for(auto& split : mBandSplit) split = RYDMThreeBandSplitter{};
   for(auto& band : mBandDynamics) band = rydm::BandDynamics{};
+  for(auto& tension : mBandTension) tension.Reset();
+  mGlobalTension.Reset();
+  mIndividualTension.Reset();
   mOversampler = RYDMChilliOversampler{};
   mLimiter = RYDMLookaheadLimiter{};
   for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
@@ -171,6 +177,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const bool selected=fullTrack||frequency==3||frequency==b;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
       gains[b]=selected?bandGain:1.0;
+      if (fullTrack && selected) {
+        const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
+        const double tension=mSmooth[tensionParams[b]];
+        const double tensionGain=mBandTension[b].Process(1.0,linked[b],sr,tension);
+        bandL[b] *= gains[b] * tensionGain;
+        bandR[b] *= gains[b] * tensionGain;
+        gains[b]=1.0;
+      }
     }
     for(int c=0;c<nOutChans;++c) {
       const double low=(c==0?bandL[0]:bandR[0])*gains[0];
@@ -178,6 +192,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double high=(c==0?bandL[2]:bandR[2])*gains[2];
       wet[c]=low+mid+high;
     }
+    const double linkedWet=std::max(std::abs(wet[0]),nOutChans>1?std::abs(wet[1]):0.0);
+    const double overallGain=fullTrack
+      ? mGlobalTension.Process(1.0,linkedWet,sr,mSmooth[kTension])
+      : mIndividualTension.Process(1.0,linkedWet,sr,mSmooth[kTension]);
+    for(int c=0;c<nOutChans;++c) wet[c]*=overallGain;
     mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
