@@ -114,7 +114,7 @@ public:
                      parameterBase+12,parameterBase+13}),
     mLabel(label?label:"CURVE"),mPeakDb(peakDb)
   {
-    SetTooltip("Drag points to set input/output levels. Drag segment handles to bend the curve. Right-click to reset.");
+    SetTooltip("Drag anchors to set input/output dB. Double-click to add a point; right-click a point to remove it or reset the curve.");
   }
 
   void Draw(IGraphics& g) override
@@ -180,10 +180,12 @@ public:
         g.DrawText(IText(7.f,kOrange,"Roboto-Regular"),"THRESHOLD",
                    IRECT(px+7.f,py-15.f,px+72.f,py-5.f));
     }
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+9 dB",
-               IRECT(plot.L,plot.T-1.f,plot.L+34.f,plot.T+9.f));
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"-18 dB IN",
-               IRECT(plot.R-52.f,plot.B-9.f,plot.R,plot.B+1.f));
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+9 dB OUT",
+               IRECT(plot.L,plot.T-1.f,plot.L+58.f,plot.T+9.f));
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"+9 dB IN",
+               IRECT(plot.R-48.f,plot.B-9.f,plot.R,plot.B+1.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular"),"-18",
+               IRECT(plot.L,plot.B+1.f,plot.L+20.f,plot.B+10.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"-9",
                IRECT(plot.L+width/3.f-12.f,plot.B+1.f,plot.L+width/3.f+12.f,plot.B+10.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0",
