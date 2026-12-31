@@ -165,6 +165,14 @@ int main()
       Require(std::isfinite(outputGain)&&outputGain>0.0,
               "transfer curve processor output remains finite and positive");
     }
+    rydm::DynamicTransferCurve neutralProcessor, compressedProcessor;
+    double neutralGain=1.0, compressedGain=1.0;
+    for(int n=0;n<24000;++n) {
+      neutralGain=neutralProcessor.Process(0.8,48000.0,neutral);
+      compressedGain=compressedProcessor.Process(0.8,48000.0,compressed);
+    }
+    Require(compressedGain<neutralGain*0.95,
+            "moving the graph threshold/ratio changes actual DSP output gain");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
