@@ -163,7 +163,7 @@ public:
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[10+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0);
       const float hx=plot.L+static_cast<float>(midX)*width;
       const float hy=plot.B-static_cast<float>(midY)*height;
       const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
