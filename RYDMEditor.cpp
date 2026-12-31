@@ -195,10 +195,12 @@ public:
                IRECT(plot.L+width/3.f-12.f,plot.B+1.f,plot.L+width/3.f+12.f,plot.B+10.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0",
                IRECT(plot.L+width*2.f/3.f-12.f,plot.B+1.f,plot.L+width*2.f/3.f+12.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"MUTE",
-               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+28.f,plot.B-height/3.f+5.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-9",
+               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+20.f,plot.B-height/3.f+5.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"0",
                IRECT(plot.L-1.f,plot.B-height*2.f/3.f-4.f,plot.L+20.f,plot.B-height*2.f/3.f+5.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"MUTE",
+               IRECT(plot.L-1.f,plot.B-8.f,plot.L+28.f,plot.B+1.f));
   }
 
   void OnMouseDown(float x,float y,const IMouseMod& mod) override
