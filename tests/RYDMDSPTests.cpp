@@ -135,14 +135,27 @@ int main()
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
-    double stepCurve[rydm::TransferCurve::kParameterCount]={
-      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
-      0.0,0.0,0.0,0.0,0.0,0.50,0.50,0.50
-    };
-    Require(std::abs(rydm::TransferCurve::Evaluate(0.20,stepCurve)-0.0)<1.0e-10 &&
-            std::abs(rydm::TransferCurve::Evaluate(0.65,stepCurve)-0.0)<1.0e-10 &&
-            std::abs(rydm::TransferCurve::Evaluate(0.66,stepCurve)-2.0/3.0)<1.0e-10,
-            "extreme segment bend supports step transfer mode");
+    // Every bend setting must preserve segment direction and stay between
+    // its anchors. This catches overshoot/clamping and near-step instability.
+    for(int bendStep=-100;bendStep<=100;++bendStep) {
+      const double bend=bendStep/100.0;
+      double previousUp=0.0,previousDown=1.0;
+      for(int i=0;i<=1000;++i) {
+        const double u=i/1000.0;
+        const double up=rydm::TransferCurve::SegmentValue(u,0.0,1.0,bend);
+        const double down=rydm::TransferCurve::SegmentValue(u,1.0,0.0,bend);
+        Require(up>=-1.0e-12 && up<=1.0+1.0e-12 &&
+                down>=-1.0e-12 && down<=1.0+1.0e-12,
+                "bent segments remain inside their anchor range");
+        Require(up+1.0e-12>=previousUp && down<=previousDown+1.0e-12,
+                "bent segments remain monotonic for every handle position");
+        previousUp=up;
+        previousDown=down;
+      }
+      Require(std::abs(rydm::TransferCurve::SegmentValue(0.0,0.2,0.8,bend)-0.2)<1.0e-12 &&
+              std::abs(rydm::TransferCurve::SegmentValue(1.0,0.2,0.8,bend)-0.8)<1.0e-12,
+              "bent segments preserve exact endpoints");
+    }
 
     // Optional anchors are inserted in input order even when added out of order.
     double added[rydm::TransferCurve::kParameterCount]={
@@ -177,16 +190,29 @@ int main()
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
       0.50,0.50,0.50,0.50,0.50,0.50,0.50,0.50
     };
-    rydm::DynamicTransferCurve defaultQuietProcessor, gateProcessor;
-    double quietGain=1.0, gateGain=1.0;
+    rydm::DynamicTransferCurve defaultQuietProcessor, gateProcessor, inRangeGateProcessor;
+    double quietGain=1.0, gateGain=1.0, inRangeGateGain=1.0;
     for(int n=0;n<24000;++n) {
       quietGain=defaultQuietProcessor.Process(0.05,48000.0,neutral);
       gateGain=gateProcessor.Process(0.05,48000.0,gated);
+      inRangeGateGain=inRangeGateProcessor.Process(0.20,48000.0,gated);
     }
     Require(quietGain>0.95,
             "default curve preserves material below the displayed input range");
-    Require(gateGain<0.001,
-            "a flat transfer segment at the graph floor hard-gates quiet material");
+    Require(gateGain<0.001 && inRangeGateGain<0.001,
+            "a flat transfer segment at the graph floor hard-gates both quiet and in-range material");
+  }
+  {
+    // Saturation must preserve small-signal gain instead of adding a hidden
+    // level boost when the drive is close to unity.
+    RYDMChilliOversampler oversampler;
+    const double input[2]={0.01,0.01};
+    double output[2]={};
+    for(int n=0;n<64;++n)
+      oversampler.ProcessFrame(input,2,1.0001,true,output);
+    Require(std::abs(output[0]-0.01)<1.0e-4 &&
+            std::abs(output[1]-0.01)<1.0e-4,
+            "near-zero saturation preserves small-signal level");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
