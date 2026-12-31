@@ -107,15 +107,17 @@ class TransferCurveControl final : public IControl
 {
 public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
-                        const char* label,const std::atomic<float>* peakDb=nullptr,
+                        int typeParameterBase,const char* label,
+                        const std::atomic<float>* peakDb=nullptr,
                         const std::atomic<float>* outputPeakDb=nullptr)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
                      parameterBase+4,parameterBase+5,extraParameterBase,extraParameterBase+1,
                      extraParameterBase+2,extraParameterBase+3,parameterBase+6,parameterBase+7,
-                     parameterBase+8,parameterBase+9}),
+                     parameterBase+8,parameterBase+9,typeParameterBase,typeParameterBase+1,
+                     typeParameterBase+2,typeParameterBase+3}),
     mLabel(label?label:"CURVE"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag anchors to set input/output levels. Double-click to add a point; right-click an optional point to remove it or right-click empty space to reset. A flat segment on the bottom line closes the gate.");
+    SetTooltip("Drag anchors to set input/output levels. Double-click to add a point. Drag a segment handle to bend it; right-click a handle to cycle SINGLE, DOUBLE, HOLD, STAIRS and SMOOTH STAIRS. A flat floor segment or HOLD-to-MUTE closes the gate.");
   }
 
   void Draw(IGraphics& g) override
@@ -167,8 +169,9 @@ public:
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+      const int curveType=static_cast<int>(std::round(values[14+i]));
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
       const float hx=plot.L+static_cast<float>(midX)*width;
       const float hy=plot.B-static_cast<float>(midY)*height;
       const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
@@ -212,6 +215,25 @@ public:
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
     if(mod.R) {
+      // Right-clicking a tension handle cycles the segment's curve type.
+      int cycleSegment=-1;
+      double closestHandle=18.0*18.0;
+      for(int i=0;i<nodeCount-1;++i) {
+        const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+        const int curveType=static_cast<int>(std::round(values[14+i]));
+        const double midY=rydm::TransferCurve::SegmentValue(
+          0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
+        const double px=plot.L+midX*width,py=plot.B-midY*height;
+        const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+        if(d2<closestHandle) { closestHandle=d2; cycleSegment=i; }
+      }
+      if(cycleSegment>=0) {
+        const int current=static_cast<int>(std::round(values[14+cycleSegment]));
+        SetValueFromUserInput((current+1)%5,14+cycleSegment);
+        mDragKind=0;
+        return;
+      }
+
       int removeSlot=-1;
       double closest=18.0*18.0;
       for(int i=0;i<nodeCount;++i) if(nodeSlots[i]>=3) {
@@ -237,8 +259,9 @@ public:
     }
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+      const int curveType=static_cast<int>(std::round(values[14+i]));
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
       const double px=plot.L+midX*width,py=plot.B-midY*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
       if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
@@ -442,7 +465,7 @@ void AttachEditor(IGraphics& g,
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
   auto* individualCurve=new TransferCurveControl(
-    IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,
+    IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,kIndividualCurveType0,
     "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0],outputPeakDb);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
@@ -469,12 +492,13 @@ void AttachEditor(IGraphics& g,
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
   const int curveStarts[4]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X,kMasterCurveP1X};
   const int curveExtraStarts[4]={kLowCurveP4X,kMidCurveP4X,kHighCurveP4X,kMasterCurveP4X};
+  const int curveTypeStarts[4]={kLowCurveType0,kMidCurveType0,kHighCurveType0,kMasterCurveType0};
   const char* curveLabels[4]={"LOW TRANSFER","MID TRANSFER","HIGH TRANSFER","MASTER TRANSFER"};
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
       IRECT(650,382,1218,637),curveStarts[bank],curveExtraStarts[bank],
-      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],outputPeakDb);
+      curveTypeStarts[bank],curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],outputPeakDb);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
