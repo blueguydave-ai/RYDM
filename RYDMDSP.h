@@ -362,7 +362,7 @@ public:
     // A bounded rational soft clip keeps the small-signal slope at unity
     // while rounding peaks. The old tanh normalization boosted quiet material
     // and the later drive-only normalization attenuated peaks excessively.
-    const double amount=enabled?Clamp((drive-1.0)/9.0,0.0,1.0):0.0;
+    const double amount=enabled?rydm::Clamp((drive-1.0)/9.0,0.0,1.0):0.0;
     for (int c=0;c<channels;++c) {
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
