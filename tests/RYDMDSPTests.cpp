@@ -227,6 +227,13 @@ int main()
     Require(std::abs(output[0]-0.01)<1.0e-4 &&
             std::abs(output[1]-0.01)<1.0e-4,
             "near-zero saturation preserves small-signal level");
+
+    RYDMChilliOversampler peakOversampler;
+    const double peakInput[2]={1.0,1.0};
+    for(int n=0;n<64;++n)
+      peakOversampler.ProcessFrame(peakInput,2,10.0,true,output);
+    Require(output[0]<0.80 && output[0]>0.65,
+            "maximum saturation rounds peaks without extreme gain loss");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
