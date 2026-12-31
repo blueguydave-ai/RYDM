@@ -47,6 +47,18 @@ RYDM::RYDM(const InstanceInfo& info)
     const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
     GetParam(tensionParams[b])->InitDouble((std::string(bands[b])+" Tension").c_str(),0.0,-100.0,100.0,0.1,"%");
   }
+  const int curveStarts[4]={kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
+  const char* curveNames[4]={"Master Curve","Low Curve","Mid Curve","High Curve"};
+  const char* curveFields[10]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
+                               "Point 3 Input","Point 3 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
+  const double curveDefaults[10]={0.25,0.25,0.50,0.50,0.75,0.75,0.50,0.50,0.50,0.50};
+  for(int c=0;c<4;++c) {
+    for(int p=0;p<rydm::TransferCurve::kParameterCount;++p) {
+      const std::string name=std::string(curveNames[c])+" "+curveFields[p];
+      GetParam(curveStarts[c]+p)->InitDouble(name.c_str(),curveDefaults[p],0.0,1.0,0.001);
+    }
+  }
+
   for(int p=0;p<kNumParams;++p) mSmooth[p]=GetParam(p)->Value();
 
 #if IPLUG_EDITOR
@@ -72,9 +84,8 @@ void RYDM::OnReset()
   Plugin::OnReset();
   for(auto& split : mBandSplit) split = RYDMThreeBandSplitter{};
   for(auto& band : mBandDynamics) band = rydm::BandDynamics{};
-  for(auto& tension : mBandTension) tension.Reset();
-  mGlobalTension.Reset();
-  mIndividualTension.Reset();
+  for(auto& curve : mBandCurve) curve.Reset();
+  mMasterCurve.Reset();
   mOversampler = RYDMChilliOversampler{};
   mLimiter = RYDMLookaheadLimiter{};
   for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
@@ -178,16 +189,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
       gains[b]=selected?bandGain:1.0;
       if (fullTrack && selected) {
-        const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
-        const double tension=mSmooth[tensionParams[b]];
-        // Feed TENSION the band after Sauce/Bounce/Tail/Threshold have
-        // shaped it, not the untouched splitter output.
+        // Each band gets its own editable transfer curve after Sauce/Bounce/
+        // Tail/Threshold processing and before the three bands are summed.
         const double processedL=bandL[b]*gains[b];
         const double processedR=bandR[b]*gains[b];
         const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
-        const double tensionGain=mBandTension[b].Process(1.0,processedLinked,sr,tension);
-        bandL[b]=processedL*tensionGain;
-        bandR[b]=processedR*tensionGain;
+        const int curveStarts[3]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
+        const double curveGain=mBandCurve[b].Process(processedLinked,sr,
+                                                      &mSmooth[curveStarts[b]]);
+        bandL[b]=processedL*curveGain;
+        bandR[b]=processedR*curveGain;
         gains[b]=1.0;
       }
     }
@@ -197,14 +208,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double high=(c==0?bandL[2]:bandR[2])*gains[2];
       wet[c]=low+mid+high;
     }
-    // Saturation is part of the upstream sound. Master TENSION therefore
-    // detects the saturated, summed signal and changes only its dynamics.
+    // The master curve follows the summed, saturated signal. In Individual
+    // mode it shapes the selected-frequency result; in Full Track mode it is
+    // the final stage after the three independent band curves.
     mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
     const double linkedWet=std::max(std::abs(delayedWet[0]),
                                     nOutChans>1?std::abs(delayedWet[1]):0.0);
-    const double overallGain=fullTrack
-      ? mGlobalTension.Process(1.0,linkedWet,sr,mSmooth[kTension])
-      : mIndividualTension.Process(1.0,linkedWet,sr,mSmooth[kTension]);
+    const double overallGain=mMasterCurve.Process(linkedWet,sr,
+                                                   &mSmooth[kMasterCurveP1X]);
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
