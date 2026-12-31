@@ -135,6 +135,27 @@ int main()
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
+    // All five Maximus-style segment modes must preserve their anchors,
+    // remain bounded, and never reverse direction.
+    for(int curveType=0;curveType<5;++curveType) {
+      double previousUp=0.0,previousDown=1.0;
+      for(int i=0;i<=1000;++i) {
+        const double u=i/1000.0;
+        const double up=rydm::TransferCurve::SegmentValue(u,0.0,1.0,0.35,curveType);
+        const double down=rydm::TransferCurve::SegmentValue(u,1.0,0.0,0.35,curveType);
+        Require(up>=-1.0e-12 && up<=1.0+1.0e-12 &&
+                down>=-1.0e-12 && down<=1.0+1.0e-12,
+                "all curve types remain inside their anchor range");
+        Require(up+1.0e-12>=previousUp && down<=previousDown+1.0e-12,
+                "all curve types remain monotonic");
+        previousUp=up;
+        previousDown=down;
+      }
+      Require(std::abs(rydm::TransferCurve::SegmentValue(0.0,0.2,0.8,0.35,curveType)-0.2)<1.0e-12 &&
+              std::abs(rydm::TransferCurve::SegmentValue(1.0,0.2,0.8,0.35,curveType)-0.8)<1.0e-12,
+              "all curve types preserve exact endpoints");
+    }
+
     // Every bend setting must preserve segment direction and stay between
     // its anchors. This catches overshoot/clamping and near-step instability.
     for(int bendStep=-100;bendStep<=100;++bendStep) {
@@ -202,17 +223,22 @@ int main()
 
     double gated[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
-      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50,0.0,0.0,0.0,0.0
+    };
+    double holdGate[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50,2.0,0.0,0.0,0.0
     };
     rydm::DynamicTransferCurve defaultQuietProcessor, defaultAtFloorProcessor;
-    rydm::DynamicTransferCurve gateProcessor, inRangeGateProcessor;
-    double quietGain=1.0, atFloorGain=1.0, gateGain=1.0, inRangeGateGain=1.0;
+    rydm::DynamicTransferCurve gateProcessor, inRangeGateProcessor, holdGateProcessor;
+    double quietGain=1.0, atFloorGain=1.0, gateGain=1.0, inRangeGateGain=1.0, holdGateGain=1.0;
     constexpr double minus18Db=0.12589254117941673;
     for(int n=0;n<24000;++n) {
       quietGain=defaultQuietProcessor.Process(0.05,48000.0,neutral);
       atFloorGain=defaultAtFloorProcessor.Process(minus18Db,48000.0,neutral);
       gateGain=gateProcessor.Process(0.05,48000.0,gated);
       inRangeGateGain=inRangeGateProcessor.Process(0.20,48000.0,gated);
+      holdGateGain=holdGateProcessor.Process(0.20,48000.0,holdGate);
     }
     Require(quietGain>0.95 && atFloorGain>0.95,
             "default curve preserves material below and exactly at the graph floor");
@@ -230,8 +256,8 @@ int main()
     Require(std::abs(belowRangeGain-atRangeGain)<0.01,
             "moving the first anchor does not create a gain discontinuity below -18 dB");
 
-    Require(gateGain<0.001 && inRangeGateGain<0.001,
-            "a flat transfer segment at the graph floor hard-gates both quiet and in-range material");
+    Require(gateGain<0.001 && inRangeGateGain<0.001 && holdGateGain<0.001,
+            "flat-floor and Hold-to-MUTE transfer segments hard-gate the intended signal range");
 
     rydm::DynamicTransferCurve gateTransition;
     double previousGateGain=1.0, largestGateCloseStep=0.0, reopenedGain=0.0;
