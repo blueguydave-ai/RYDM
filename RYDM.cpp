@@ -3,8 +3,6 @@
 #include "IControls.h"
 #include "config.h"
 #include "RYDMLayout.h"
-#include "RYDMTheme.h"
-#include "RYDMControls.h"
 #include "RYDMEditor.h"
 #include <algorithm>
 #include <cmath>
@@ -136,14 +134,17 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int nOutChans=std::min(NOutChansConnected(),2);
   const double sr=GetSampleRate();
   if(nFrames<=0||nOutChans<=0) return;
-  if(sr<=0.0||nInChans<=0) {
+  if(!std::isfinite(sr)||sr<=0.0||nInChans<=0) {
     for(int c=0;c<nOutChans;++c)
       std::fill(outputs[c],outputs[c]+nFrames,static_cast<sample>(0));
     return;
   }
 
   double target[kNumParams];
-  for(int p=0;p<kNumParams;++p) target[p]=GetParam(p)->Value();
+  for(int p=0;p<kNumParams;++p) {
+    const double value=GetParam(p)->Value();
+    target[p]=std::isfinite(value)?value:mSmooth[p];
+  }
   const double paramCoeff=1.0-std::exp(-1.0/(0.012*sr));
   const double limiterRelease=1.0-std::exp(-1.0/(0.080*sr));
   const double ceiling=DbToGain(-1.0);
