@@ -197,44 +197,38 @@ private:
   bool mTailActive = false, mArmed = true;
 };
 
-// Editable input/output transfer curve. Coordinates are real dBFS values
-// over the requested -18 dB to +9 dB graph range. The three default anchors
-// are (-18,-18), (0,0), and (+9,0). P2/P3 are optional additional anchors:
-// an X value of zero marks an unused slot. Each segment has an independent
-// bend parameter. The transfer function is evaluated by the audio DSP.
+// Editable dB-domain input/output transfer envelope. The initial three
+// anchors are (-18,-18), (0,0), and (+9,0); all three are movable.
+// Two additional anchors can be added by the editor. Four segment bends
+// provide smooth curved responses. The same evaluator is used by the DSP.
 class TransferCurve
 {
 public:
-  static constexpr int kParameterCount = 10;
+  static constexpr int kParameterCount = 14;
   static constexpr double kMinDb = -18.0;
   static constexpr double kMaxDb = 9.0;
 
-  static void GetPoints(const double* p, double* x, double* y, int& count)
+  static void GetPoints(const double* p,double* x,double* y,int& count)
   {
-    x[0]=0.0; y[0]=0.0; // -18 dB input -> -18 dB output
-    count=1;
-    for(int slot=0;slot<3;++slot) {
+    count=0;
+    for(int slot=0;slot<5;++slot) {
       const double px=Clamp(p[slot*2],0.0,1.0);
       const double py=Clamp(p[slot*2+1],0.0,1.0);
-      if(slot==0 || px>1.0e-4) {
-        // P1 is always the threshold/breakpoint. P2/P3 are optional.
+      if(slot<3 || px>1.0e-4) {
         x[count]=px; y[count]=py; ++count;
       }
     }
-    x[count]=1.0; y[count]=2.0/3.0; ++count; // +9 dB input -> 0 dB output
-    // Keep points ordered in input level while allowing any output direction.
-    for(int i=1;i<count-1;++i) {
-      x[i]=Clamp(x[i],x[i-1]+0.002,1.0-(count-1-i)*0.002);
-    }
+    // The editor constrains horizontal ordering; retain a safe minimum span
+    // in the DSP in case automation restores crossed points.
+    for(int i=1;i<count;++i)
+      x[i]=Clamp(x[i],x[i-1]+0.001,1.0-(count-1-i)*0.001);
   }
 
-  static double SegmentValue(double u,double y0,double y1,double tension)
+  static double SegmentValue(double u,double y0,double y1,double bend)
   {
     u=Clamp(u,0.0,1.0);
     const double linear=y0+(y1-y0)*u;
-    // A bounded quadratic bend. Positive and negative bends can create
-    // compression/expansion or gate-like attenuation without a hard knee.
-    const double bow=Clamp(tension,-1.0,1.0)*0.85*4.0*u*(1.0-u);
+    const double bow=Clamp(bend,-1.0,1.0)*0.85*4.0*u*(1.0-u);
     return Clamp(linear+bow,0.0,1.0);
   }
 
@@ -242,19 +236,19 @@ public:
   {
     double x[5]{},y[5]{}; int count=0;
     GetPoints(p,x,y,count);
+    if(count<2) return Clamp(input,0.0,1.0);
     const double value=Clamp(input,0.0,1.0);
     int segment=0;
     while(segment<count-2 && value>x[segment+1]) ++segment;
     const double span=std::max(1.0e-9,x[segment+1]-x[segment]);
     const double u=Clamp((value-x[segment])/span,0.0,1.0);
-    const double bend=Clamp(p[6+std::min(segment,3)]*2.0-1.0,-1.0,1.0);
+    const double bend=Clamp(p[10+std::min(segment,3)]*2.0-1.0,-1.0,1.0);
     return SegmentValue(u,y[segment],y[segment+1],bend);
   }
 };
 
-// Stereo-linked level detector and smoothed gain stage. Input and output
-// coordinates are mapped to -18..+9 dB. This is a true level transfer curve:
-// its output-to-input dB difference becomes the gain applied to both channels.
+// Stereo-linked level detector and smoothed gain stage. The envelope's
+// transfer mapping is converted to a gain delta and applied to both channels.
 class DynamicTransferCurve
 {
 public:
@@ -275,16 +269,18 @@ public:
     const double rms=std::sqrt(std::max(0.0,mPowerEnvelope));
     const double levelDb=20.0*std::log10(std::max(rms,1.0e-12));
     const double inputX=Clamp((levelDb-TransferCurve::kMinDb)/
-                              (TransferCurve::kMaxDb-TransferCurve::kMinDb),0.0,1.0);
+      (TransferCurve::kMaxDb-TransferCurve::kMinDb),0.0,1.0);
     const double outputY=TransferCurve::Evaluate(inputX,curve);
     const double outputDb=TransferCurve::kMinDb+
       outputY*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
-    const double requestedGainDb=Clamp(outputDb-levelDb,-36.0,36.0);
+    // Below the graph's lower boundary, retain unity rather than lifting the
+    // noise floor. Within the graph, the curve directly controls level.
+    const double requestedGainDb=levelDb<TransferCurve::kMinDb
+      ? 0.0 : Clamp(outputDb-levelDb,-36.0,36.0);
     const double gainCoeff=requestedGainDb<mGainDb?mGainAttack:mGainRelease;
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     return std::pow(10.0,mGainDb/20.0);
   }
-
   void Reset() { mPowerEnvelope=0.0; mGainDb=0.0; }
 private:
   double mSampleRate=0.0,mPowerEnvelope=0.0,mGainDb=0.0;
