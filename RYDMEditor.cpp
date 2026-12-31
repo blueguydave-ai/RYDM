@@ -136,9 +136,11 @@ public:
     const float width=plot.R-plot.L,height=plot.B-plot.T;
     if(width<8.f||height<8.f) return;
 
-    for(int i=1;i<4;++i) {
-      const float x=plot.L+width*static_cast<float>(i)/3.f;
-      const float y=plot.B-height*static_cast<float>(i)/3.f;
+    static constexpr double dbTicks[4]={-36.0,-18.0,-9.0,0.0};
+    for(double db:dbTicks) {
+      const float p=static_cast<float>(rydm::TransferCurve::DbToGraph(db));
+      const float x=plot.L+width*p;
+      const float y=plot.B-height*p;
       g.DrawLine(IColor(35,210,213,217),x,plot.T,x,plot.B,nullptr,0.7f);
       g.DrawLine(IColor(35,210,213,217),plot.L,y,plot.R,y,nullptr,0.7f);
     }
@@ -158,8 +160,7 @@ public:
       previousX=px; previousY=py;
     }
     const float peakDb=mPeakDb?mPeakDb->load(std::memory_order_relaxed):-96.0f;
-    const float peakX=plot.L+static_cast<float>(std::max(0.0,std::min(1.0,
-      (static_cast<double>(peakDb)+18.0)/27.0)))*width;
+    const float peakX=plot.L+static_cast<float>(rydm::TransferCurve::DbToGraph(peakDb))*width;
     g.FillRect(IColor(42,220,220,220),IRECT(plot.L,plot.T,peakX,plot.B));
     g.DrawLine(IColor(255,225,225,225),peakX,plot.T,peakX,plot.B,nullptr,1.2f);
     char peakText[48],outputText[48];
@@ -204,17 +205,20 @@ public:
                IRECT(plot.L,plot.T-1.f,plot.L+58.f,plot.T+9.f));
     g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"+9 dB IN",
                IRECT(plot.R-48.f,plot.B-9.f,plot.R,plot.B+1.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular"),"-18",
-               IRECT(plot.L,plot.B+1.f,plot.L+20.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"-9",
-               IRECT(plot.L+width/3.f-12.f,plot.B+1.f,plot.L+width/3.f+12.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),"0",
-               IRECT(plot.L+width*2.f/3.f-12.f,plot.B+1.f,plot.L+width*2.f/3.f+12.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-9",
-               IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+20.f,plot.B-height/3.f+5.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"0",
-               IRECT(plot.L-1.f,plot.B-height*2.f/3.f-4.f,plot.L+20.f,plot.B-height*2.f/3.f+5.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-18 / MUTE",
+    for(double db:dbTicks) {
+      const float p=static_cast<float>(rydm::TransferCurve::DbToGraph(db));
+      const float x=plot.L+width*p;
+      const float y=plot.B-height*p;
+      char label[16];
+      std::snprintf(label,sizeof(label),"%+.0f",db);
+      g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Center),label,
+                 IRECT(x-15.f,plot.B+1.f,x+15.f,plot.B+10.f));
+      g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),label,
+                 IRECT(plot.L-1.f,y-4.f,plot.L+25.f,y+5.f));
+    }
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular"),"-∞",
+               IRECT(plot.L,plot.B+1.f,plot.L+18.f,plot.B+10.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-∞ / MUTE",
                IRECT(plot.L-1.f,plot.B-8.f,plot.L+54.f,plot.B+1.f));
   }
 
