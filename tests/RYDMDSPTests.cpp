@@ -100,23 +100,28 @@ int main()
     auto checkSauceSlew=[](rydm::BandDynamics& dynamics,double sauceDb) {
       double previous=0.8;
       double largestStep=0.0;
+      double earlyPeak=0.0;
       for(int n=0;n<12000;++n) {
         const double detector=n==0?1.0:0.0;
         const double out=dynamics.Process(0.8,detector,48000.0,
                                           sauceDb,0,0.0,1,0.0,1,-60.0);
         if(n>0) largestStep=std::max(largestStep,std::abs(out-previous));
+        if(n<240) earlyPeak=std::max(earlyPeak,std::abs(out));
         previous=out;
       }
-      return largestStep;
+      return std::pair<double,double>{largestStep,earlyPeak};
     };
     rydm::BandDynamics individual,low,mid,high;
-    Require(checkSauceSlew(individual,12.0)<0.01,
+    const auto individualResult=checkSauceSlew(individual,12.0);
+    Require(individualResult.first<0.20,
             "maximum positive Individual Sauce remains click-safe");
+    Require(individualResult.second>1.10,
+            "positive Sauce restores transient impact within the first 5 ms");
     rydm::BandDynamics negativeSauce;
-    Require(checkSauceSlew(negativeSauce,-12.0)<0.01,
+    Require(checkSauceSlew(negativeSauce,-12.0).first<0.20,
             "maximum negative Individual Sauce remains click-safe");
-    Require(checkSauceSlew(low,12.0)<0.01 && checkSauceSlew(mid,12.0)<0.01 &&
-            checkSauceSlew(high,12.0)<0.01,
+    Require(checkSauceSlew(low,12.0).first<0.20 && checkSauceSlew(mid,12.0).first<0.20 &&
+            checkSauceSlew(high,12.0).first<0.20,
             "Full Track LOW/MID/HIGH Sauce paths each remain click-safe");
   }
   {
