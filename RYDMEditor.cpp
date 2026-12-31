@@ -141,8 +141,8 @@ public:
     const auto values=ReadValues();
     const double firstY=rydm::TransferCurve::Evaluate(0.0,values.data());
     float previousX=plot.L,previousY=plot.B-static_cast<float>(firstY)*height;
-    for(int i=1;i<=96;++i) {
-      const double x=static_cast<double>(i)/96.0;
+    for(int i=1;i<=256;++i) {
+      const double x=static_cast<double>(i)/256.0;
       const double y=rydm::TransferCurve::Evaluate(x,values.data());
       const float px=plot.L+static_cast<float>(x)*width;
       const float py=plot.B-static_cast<float>(y)*height;
