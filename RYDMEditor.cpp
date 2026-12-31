@@ -208,8 +208,8 @@ public:
                IRECT(plot.L-1.f,plot.B-height/3.f-4.f,plot.L+20.f,plot.B-height/3.f+5.f));
     g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"0",
                IRECT(plot.L-1.f,plot.B-height*2.f/3.f-4.f,plot.L+20.f,plot.B-height*2.f/3.f+5.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"MUTE",
-               IRECT(plot.L-1.f,plot.B-8.f,plot.L+28.f,plot.B+1.f));
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-18 / MUTE",
+               IRECT(plot.L-1.f,plot.B-8.f,plot.L+54.f,plot.B+1.f));
   }
 
   void OnMouseDown(float x,float y,const IMouseMod& mod) override
