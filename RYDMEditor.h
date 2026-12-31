@@ -12,6 +12,7 @@ void AttachEditor(iplug::igraphics::IGraphics& g,
                   const std::atomic<float>* outputWave,
                   const std::atomic<unsigned>* waveWrite,
                   const std::atomic<float>* curvePeakDb,
+                  const std::atomic<float>* outputPeakDb,
                   std::vector<iplug::igraphics::IControl*>& individualControls,
                   std::vector<iplug::igraphics::IControl*>& fullTrackControls);
 }
