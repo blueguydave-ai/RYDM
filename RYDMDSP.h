@@ -69,9 +69,7 @@ public:
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
       mTailMaskSlew = OnePole(0.0030, sr);
-      mThresholdAttack = OnePole(0.0015, sr);
-      mThresholdRelease = OnePole(0.090, sr);
-      mThresholdWeightAttack = OnePole(0.003, sr);
+      mThresholdWeightAttack = OnePole(0.0015, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
       static constexpr double attackTimes[3]={0.00035,0.0020,0.0080};
       static constexpr double releaseTimes[3]={0.018,0.055,0.140};
@@ -85,9 +83,9 @@ public:
     mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
     mSlowEnv += slowCoeff * (linkedMagnitude - mSlowEnv);
 
-    const double thresholdCoeff = linkedMagnitude > mThresholdEnv ? mThresholdAttack : mThresholdRelease;
-    mThresholdEnv += thresholdCoeff * (linkedMagnitude - mThresholdEnv);
-    const double levelDb = 20.0 * std::log10(std::max(mThresholdEnv, 1.0e-9));
+    // Reuse the existing fast band envelope: it captures short transients
+    // without adding a second detector or delaying threshold response.
+    const double levelDb = 20.0 * std::log10(std::max(mFastEnv, 1.0e-9));
     const double thresholdTarget = ThresholdWeightDb(levelDb, thresholdDb);
     const double thresholdWeightCoeff = thresholdTarget > mThresholdWeight ? mThresholdWeightAttack : mThresholdWeightRelease;
     mThresholdWeight += thresholdWeightCoeff * (thresholdTarget - mThresholdWeight);
@@ -168,7 +166,7 @@ public:
   void Reset()
   {
     mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = 0.0;
-    mThresholdEnv = mThresholdWeight = 0.0;
+    mThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
     mTailMask = 0.0;
     mSamplesSinceTransient = 1.0e9;
@@ -183,8 +181,7 @@ private:
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
-  double mThresholdEnv = 0.0, mThresholdWeight = 0.0;
-  double mThresholdAttack = 0.0, mThresholdRelease = 0.0;
+  double mThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
   bool mTailActive = false, mArmed = true;
