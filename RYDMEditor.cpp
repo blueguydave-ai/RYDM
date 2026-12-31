@@ -226,7 +226,7 @@ public:
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[10+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0);
       const double px=plot.L+midX*width,py=plot.B-midY*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
       if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
