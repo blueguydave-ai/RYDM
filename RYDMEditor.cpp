@@ -134,7 +134,8 @@ public:
     g.DrawLine(IColor(85,210,213,217),plot.L,plot.B,plot.R,plot.T,nullptr,1.f);
 
     const auto values=ReadValues();
-    float previousX=plot.L,previousY=plot.B;
+    const double firstY=rydm::TransferCurve::Evaluate(0.0,values.data());
+    float previousX=plot.L,previousY=plot.B-static_cast<float>(firstY)*height;
     for(int i=1;i<=64;++i) {
       const double x=static_cast<double>(i)/64.0;
       const double y=rydm::TransferCurve::Evaluate(x,values.data());
@@ -157,7 +158,7 @@ public:
       g.FillCircle(IColor(245,28,30,33),hx,hy,4.1f);
       g.DrawCircle(IColor(255,225,129,91),hx,hy,4.1f,nullptr,1.1f);
     }
-    for(int i=1;i<nodeCount-1;++i) {
+    for(int i=0;i<nodeCount;++i) {
       const float px=plot.L+static_cast<float>(nodeX[i])*width;
       const float py=plot.B-static_cast<float>(nodeY[i])*height;
       g.FillCircle(IColor(255,232,225,215),px,py,4.4f);
@@ -184,10 +185,10 @@ public:
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount);
     double best=18.0*18.0;
     mDragKind=0;
-    for(int i=1;i<nodeCount-1;++i) {
+    for(int i=0;i<nodeCount;++i) {
       const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
-      if(d2<best) { best=d2; mDragKind=1; mDragIndex=i-1; }
+      if(d2<best) { best=d2; mDragKind=1; mDragIndex=i; }
     }
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
@@ -218,7 +219,9 @@ public:
     double nextX=1.0;
     if(point<4 && values[(point+1)*2]>1.0e-4)
       nextX=values[(point+1)*2];
-    const double inputX=ClampRange((x-plot.L)/width,previousX+0.012,nextX-0.012);
+    const double lower=point==0?0.0:previousX+0.012;
+    const double upper=point==4?1.0:nextX-0.012;
+    const double inputX=ClampRange((x-plot.L)/width,lower,upper);
     // Output points are intentionally not monotonic: downward bends are
     // required for gating/expansion and upward bends for compression.
     const double outputY=Clamp01((plot.B-y)/height);
