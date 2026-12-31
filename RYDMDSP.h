@@ -257,6 +257,19 @@ public:
     const double bend=Clamp(p[10+std::min(segment,3)]*2.0-1.0,-1.0,1.0);
     return SegmentValue(u,y[segment],y[segment+1],bend);
   }
+
+  static bool IsFloorSegment(double input,const double* p)
+  {
+    double x[5]{},y[5]{}; int count=0;
+    GetPoints(p,x,y,count);
+    const double value=Clamp(input,0.0,1.0);
+    for(int i=0;i<count-1;++i) {
+      if(value>=x[i] && value<=x[i+1] &&
+         y[i]<=1.0e-4 && y[i+1]<=1.0e-4)
+        return true;
+    }
+    return false;
+  }
 };
 
 // Stereo-linked peak-envelope compressor. The detector follows the signal
@@ -293,7 +306,8 @@ public:
     // genuinely closes the gate, including for signals below the graph range.
     // A rising first segment remains neutral below range by default.
     const bool activeSignal=mPeakEnvelope>1.0e-9;
-    const bool gateInsideRange=levelDb>=TransferCurve::kMinDb && outputY<=1.0e-4;
+    const bool gateInsideRange=levelDb>=TransferCurve::kMinDb &&
+      TransferCurve::IsFloorSegment(inputX,curve);
     bool gateBelowRange=false;
     if(levelDb<TransferCurve::kMinDb) {
       double pointX[5]{},pointY[5]{};
