@@ -6,7 +6,10 @@
 #include "RYDMTheme.h"
 #include "config.h"
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <functional>
+#include <memory>
 #include <utility>
 
 using namespace iplug::igraphics;
@@ -17,91 +20,260 @@ class BandExpander final : public IControl
 {
 public:
   using ExpandCallback = std::function<void(int)>;
+  BandExpander(const IRECT& bounds,int index,ExpandCallback callback)
+  : IControl(bounds),mIndex(index),mExpandCallback(std::move(callback)) {}
 
-  BandExpander(const IRECT& bounds, int index, ExpandCallback callback)
-  : IControl(bounds), mIndex(index), mExpandCallback(std::move(callback)) {}
-
-  void AddAdvancedControl(IControl* control, const IRECT& expandedRect)
+  void AddAdvancedControl(IControl* control,const IRECT& expandedRect)
   {
-    if (!control) return;
+    if(!control) return;
     control->Hide(true);
-    control->SetTargetAndDrawRECTs(expandedRect.GetTranslated(0.f, -22.f));
+    control->SetTargetAndDrawRECTs(expandedRect.GetTranslated(0.f,-18.f));
     mAdvanced.push_back(control);
     mExpandedRects.push_back(expandedRect);
   }
-
-  void Collapse()
-  {
-    if (!mTargetOpen) return;
-    AnimateTo(false);
-  }
-
+  void Collapse() { if(mTargetOpen) AnimateTo(false); }
   void Hide(bool hide) override
   {
     IControl::Hide(hide);
-    for (auto* control : mAdvanced)
-      if (control) control->Hide(hide || !mTargetOpen);
+    for(auto* control:mAdvanced)
+      if(control) control->Hide(hide||!mTargetOpen);
   }
-
-  void OnMouseDown(float, float, const IMouseMod&) override
+  void OnMouseDown(float,float,const IMouseMod&) override
   {
-    const bool open = !mTargetOpen;
-    if (open && mExpandCallback) mExpandCallback(mIndex);
+    const bool open=!mTargetOpen;
+    if(open&&mExpandCallback) mExpandCallback(mIndex);
     AnimateTo(open);
+  }
+  void Draw(IGraphics& g) override
+  {
+    const IRECT panel(mRECT.L,mRECT.B+2.f,mRECT.R,mRECT.B+122.f*mProgress);
+    if(mProgress>0.001f) {
+      g.FillRect(IColor(static_cast<int>(88.f*mProgress),25,27,30),panel);
+      g.DrawRect(IColor(static_cast<int>(80.f*mProgress),190,82,43),panel,nullptr,1.f);
+    }
+    g.FillRect(IColor(205,28,30,33),mRECT);
+    g.FillRect(kOrange,IRECT(mRECT.L,mRECT.T,mRECT.L+3.f,mRECT.B));
+    g.DrawRect(IColor(190,106,109,112),mRECT,nullptr,1.f);
+    g.DrawText(IText(10.f,kText,"Roboto-Regular",EAlign::Near),
+               mTargetOpen?"ADVANCED CONTROLS   -":"ADVANCED CONTROLS   +",
+               IRECT(mRECT.L+12.f,mRECT.T,mRECT.R-26.f,mRECT.B));
+    const float cx=mRECT.R-13.f,cy=(mRECT.T+mRECT.B)*0.5f;
+    if(mTargetOpen) {
+      g.DrawLine(kOrange,cx-4.f,cy+2.f,cx,cy-2.f,nullptr,1.5f);
+      g.DrawLine(kOrange,cx,cy-2.f,cx+4.f,cy+2.f,nullptr,1.5f);
+    } else {
+      g.DrawLine(kOrange,cx-4.f,cy-2.f,cx,cy+2.f,nullptr,1.5f);
+      g.DrawLine(kOrange,cx,cy+2.f,cx+4.f,cy-2.f,nullptr,1.5f);
+    }
+  }
+private:
+  void AnimateTo(bool open)
+  {
+    mTargetOpen=open;
+    mStartProgress=mProgress;
+    mTargetProgress=open?1.f:0.f;
+    if(open) for(auto* control:mAdvanced) if(control) control->Hide(false);
+    SetAnimation([this](IControl* caller) {
+      const double raw=caller->GetAnimationProgress();
+      const float t=static_cast<float>(std::max(0.0,std::min(1.0,raw)));
+      mProgress=mStartProgress+(mTargetProgress-mStartProgress)*t;
+      for(size_t i=0;i<mAdvanced.size();++i) {
+        if(!mAdvanced[i]) continue;
+        const IRECT& target=mExpandedRects[i];
+        const float y=target.T-18.f*(1.f-mProgress);
+        mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L,y,target.R,y+(target.B-target.T)));
+        mAdvanced[i]->SetDirty(false);
+      }
+      if(raw>1.0) {
+        mProgress=mTargetProgress;
+        if(!mTargetOpen) for(auto* control:mAdvanced) if(control) control->Hide(true);
+        caller->OnEndAnimation();
+      }
+      caller->SetDirty(false);
+    },230);
+  }
+  int mIndex=0;
+  ExpandCallback mExpandCallback;
+  std::vector<IControl*> mAdvanced;
+  std::vector<IRECT> mExpandedRects;
+  float mProgress=0.f,mStartProgress=0.f,mTargetProgress=0.f;
+  bool mTargetOpen=false;
+};
+
+class TransferCurveControl final : public IControl
+{
+public:
+  TransferCurveControl(const IRECT& bounds,int parameterBase,const char* label)
+  : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
+                     parameterBase+4,parameterBase+5,parameterBase+6,parameterBase+7,
+                     parameterBase+8,parameterBase+9}),
+    mLabel(label?label:"CURVE")
+  {
+    SetTooltip("Drag points to set input/output levels. Drag segment handles to bend the curve. Right-click to reset.");
   }
 
   void Draw(IGraphics& g) override
   {
-    const float panelTop = mRECT.B + 2.f;
-    const float panelBottom = panelTop + 115.f * mProgress;
-    if (mProgress > 0.001f)
-      g.FillRect(IColor(static_cast<int>(82.f * mProgress), 27, 29, 31),
-                 IRECT(mRECT.L, panelTop, mRECT.R, panelBottom));
+    const IRECT plot=PlotRect();
+    g.FillRect(IColor(122,12,14,17),mRECT);
+    g.DrawRect(IColor(105,145,148,151),mRECT,nullptr,0.8f);
+    g.DrawText(IText(8.5f,kMuted,"Roboto-Regular"),mLabel.c_str(),
+               IRECT(mRECT.L+7.f,mRECT.T+2.f,mRECT.R-5.f,mRECT.T+17.f));
+    const float width=plot.R-plot.L,height=plot.B-plot.T;
+    if(width<8.f||height<8.f) return;
 
-    g.DrawText(IText(9.f, kMuted, "Roboto-Regular", EAlign::Near),
-               mTargetOpen ? "ADVANCED  -" : "ADVANCED  +", IRECT(mRECT.L + 10.f, mRECT.T, mRECT.R, mRECT.B));
+    for(int i=1;i<4;++i) {
+      const float x=plot.L+width*static_cast<float>(i)*0.25f;
+      const float y=plot.B-height*static_cast<float>(i)*0.25f;
+      g.DrawLine(IColor(35,210,213,217),x,plot.T,x,plot.B,nullptr,0.7f);
+      g.DrawLine(IColor(35,210,213,217),plot.L,y,plot.R,y,nullptr,0.7f);
+    }
+    g.DrawLine(IColor(85,210,213,217),plot.L,plot.B,plot.R,plot.T,nullptr,1.f);
+
+    const auto values=ReadValues();
+    float previousX=plot.L,previousY=plot.B;
+    for(int i=1;i<=64;++i) {
+      const double x=static_cast<double>(i)/64.0;
+      const double y=rydm::TransferCurve::Evaluate(x,values.data());
+      const float px=plot.L+static_cast<float>(x)*width;
+      const float py=plot.B-static_cast<float>(y)*height;
+      g.DrawLine(kOrange,previousX,previousY,px,py,nullptr,1.8f);
+      previousX=px; previousY=py;
+    }
+
+    double nodeX[5],nodeY[5];
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY);
+    for(int i=0;i<4;++i) {
+      const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+      const double midY=rydm::TransferCurve::SegmentValue(
+        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
+      const float hx=plot.L+static_cast<float>(midX)*width;
+      const float hy=plot.B-static_cast<float>(midY)*height;
+      const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
+      g.DrawLine(IColor(145,190,82,43),hx,hy,hx,linearY,nullptr,0.8f);
+      g.FillCircle(IColor(245,28,30,33),hx,hy,4.1f);
+      g.DrawCircle(IColor(255,225,129,91),hx,hy,4.1f,nullptr,1.1f);
+    }
+    for(int i=1;i<4;++i) {
+      const float px=plot.L+static_cast<float>(nodeX[i])*width;
+      const float py=plot.B-static_cast<float>(nodeY[i])*height;
+      g.FillCircle(IColor(255,232,225,215),px,py,4.4f);
+      g.DrawCircle(kOrange,px,py,5.5f,nullptr,1.4f);
+    }
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"OUT",
+               IRECT(plot.L,plot.T-1.f,plot.L+24.f,plot.T+9.f));
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"IN",
+               IRECT(plot.R-18.f,plot.B-9.f,plot.R,plot.B+1.f));
+  }
+
+  void OnMouseDown(float x,float y,const IMouseMod& mod) override
+  {
+    if(mod.R) {
+      for(int i=0;i<NVals();++i) SetValueToDefault(i);
+      mDragKind=0;
+      return;
+    }
+    const IRECT plot=PlotRect();
+    const double width=std::max(1.f,plot.R-plot.L);
+    const double height=std::max(1.f,plot.B-plot.T);
+    const auto values=ReadValues();
+    double nodeX[5],nodeY[5];
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY);
+    double best=18.0*18.0;
+    mDragKind=0;
+    for(int i=1;i<4;++i) {
+      const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
+      const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+      if(d2<best) { best=d2; mDragKind=1; mDragIndex=i-1; }
+    }
+    for(int i=0;i<4;++i) {
+      const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+      const double midY=rydm::TransferCurve::SegmentValue(
+        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
+      const double px=plot.L+midX*width,py=plot.B-midY*height;
+      const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+      if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
+    }
+    mMouseDownY=y;
+    mInitialValue=mDragKind==2?values[6+mDragIndex]:0.0;
+  }
+
+  void OnMouseDrag(float x,float y,float,float,const IMouseMod&) override
+  {
+    if(mDragKind==0) return;
+    const IRECT plot=PlotRect();
+    const double width=std::max(1.f,plot.R-plot.L);
+    const double height=std::max(1.f,plot.B-plot.T);
+    if(mDragKind==2) {
+      const double bend=Clamp01(mInitialValue+(mMouseDownY-y)/height);
+      SetValueFromUserInput(bend,6+mDragIndex);
+      return;
+    }
+    const auto values=ReadValues();
+    const int point=mDragIndex;
+    const double previousX=point==0?0.0:values[(point-1)*2];
+    const double nextX=point==2?1.0:values[(point+1)*2];
+    const double previousY=point==0?0.0:values[(point-1)*2+1];
+    const double nextY=point==2?1.0:values[(point+1)*2+1];
+    const double inputX=ClampRange((x-plot.L)/width,previousX+0.035,nextX-0.035);
+    const double outputY=ClampRange((plot.B-y)/height,previousY,nextY);
+    SetValueFromUserInput(inputX,point*2);
+    SetValueFromUserInput(outputY,point*2+1);
+  }
+
+  void OnMouseUp(float,float,const IMouseMod&) override { mDragKind=0; }
+  void OnMouseDblClick(float,float,const IMouseMod&) override
+  {
+    for(int i=0;i<NVals();++i) SetValueToDefault(i);
+    mDragKind=0;
   }
 
 private:
-  void AnimateTo(bool open)
+  IRECT PlotRect() const
   {
-    mTargetOpen = open;
-    mStartProgress = mProgress;
-    mTargetProgress = open ? 1.f : 0.f;
-    if (open) {
-      for (auto* control : mAdvanced) {
-        if (control) control->Hide(false);
-      }
-    }
-    SetAnimation([this](IControl* caller) {
-      const double raw = caller->GetAnimationProgress();
-      const float t = static_cast<float>(std::max(0.0, std::min(1.0, raw)));
-      mProgress = mStartProgress + (mTargetProgress - mStartProgress) * t;
-      for (size_t i = 0; i < mAdvanced.size(); ++i) {
-        if (!mAdvanced[i]) continue;
-        const IRECT& target = mExpandedRects[i];
-        const float y = target.T - 22.f * (1.f - mProgress);
-        mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L, y, target.R, y + (target.B - target.T)));
-        mAdvanced[i]->SetDirty(false);
-      }
-      if (raw > 1.0) {
-        mProgress = mTargetProgress;
-        if (!mTargetOpen) {
-          for (auto* control : mAdvanced)
-            if (control) control->Hide(true);
-        }
-        caller->OnEndAnimation();
-      }
-      caller->SetDirty(false);
-    }, 230);
+    return IRECT(mRECT.L+12.f,mRECT.T+19.f,mRECT.R-8.f,mRECT.B-13.f);
+  }
+  std::array<double,rydm::TransferCurve::kParameterCount> ReadValues() const
+  {
+    std::array<double,rydm::TransferCurve::kParameterCount> values{};
+    for(int i=0;i<NVals();++i) values[static_cast<size_t>(i)]=GetValue(i);
+    return values;
+  }
+  static double Clamp01(double value) { return std::max(0.0,std::min(1.0,value)); }
+  static double ClampRange(double value,double lo,double hi)
+  {
+    if(hi<lo) hi=lo;
+    return std::max(lo,std::min(hi,value));
   }
 
-  int mIndex = 0;
-  ExpandCallback mExpandCallback;
-  std::vector<IControl*> mAdvanced;
-  std::vector<IRECT> mExpandedRects;
-  float mProgress = 0.f, mStartProgress = 0.f, mTargetProgress = 0.f;
-  bool mTargetOpen = false;
+  std::string mLabel;
+  int mDragKind=0; // 1 = anchor point, 2 = segment bend handle
+  int mDragIndex=0;
+  double mMouseDownY=0.0,mInitialValue=0.5;
+};
+
+class TransientTailGlyph final : public IControl
+{
+public:
+  explicit TransientTailGlyph(const IRECT& bounds) : IControl(bounds) {}
+  void Draw(IGraphics& g) override
+  {
+    const float base=(mRECT.T+mRECT.B)*0.58f;
+    const float top=mRECT.T+5.f,left=mRECT.L+5.f,right=mRECT.R-5.f;
+    g.DrawLine(IColor(75,215,217,220),left,base,right,base,nullptr,0.7f);
+    g.DrawLine(kMuted,left+2.f,base,left+17.f,base,nullptr,1.4f);
+    g.DrawLine(kMuted,left+17.f,base,left+22.f,top,nullptr,1.4f);
+    g.DrawLine(kMuted,left+22.f,top,left+27.f,base,nullptr,1.4f);
+    g.DrawLine(kMuted,left+27.f,base,left+34.f,base,nullptr,1.4f);
+    float px=left+34.f,py=base-9.f;
+    for(int i=1;i<=20;++i) {
+      const float t=static_cast<float>(i)/20.f;
+      const float nx=left+34.f+(right-(left+34.f))*t;
+      const float ny=base-9.f*std::exp(-3.0f*t);
+      g.DrawLine(kOrange,px,py,nx,ny,nullptr,1.8f);
+      px=nx; py=ny;
+    }
+  }
 };
 
 
@@ -128,8 +300,8 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(new ITextControl(IRECT(58, 25, 420, 84), "RYDM", IText(43.f, kText, "Roboto-Regular")));
   g.AttachControl(new ITextControl(IRECT(58, 25, 1218, 84), "by waytoojayy",
                                    IText(22.f, kMuted, "Roboto-Regular", EAlign::Far)));
-  g.AttachControl(new ITextControl(IRECT(60, 101, 540, 126),
-                                   "TRANSIENT  /  TAIL SHAPING", IText(10.f, kMuted, "Roboto-Regular")));
+  // An abstract transient-to-tail glyph replaces descriptive UI copy.
+  g.AttachControl(new TransientTailGlyph(IRECT(60, 99, 218, 133)));
 
   auto* mode = new IVTabSwitchControl(IRECT(930, 105, 1218, 145), 0,
                                       {"INDIVIDUAL", "FULL TRACK"}, "",
@@ -157,13 +329,17 @@ void AttachEditor(IGraphics& g,
     group.push_back(c);
   };
 
-  // Individual mode: six controls across the row; TENSION sits beside Saturation.
-  const int individualParams[6]={kSauce,kBounce,kTail,kThreshold,kSaturation,kTension};
-  const char* individualNames[6]={"SAUCE","BOUNCE","TAIL","THRESHOLD","SATURATION","TENSION"};
-  for(int i=0;i<6;++i) {
+  // Individual mode: five primary knobs plus a direct-edit master transfer curve.
+  const int individualParams[5]={kSauce,kBounce,kTail,kThreshold,kSaturation};
+  const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","THRESHOLD","SATURATION"};
+  for(int i=0;i<5;++i) {
     const float x=40.f+i*200.f;
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
+  auto* individualCurve=new TransferCurveControl(
+    IRECT(1030,416,1218,542),kMasterCurveP1X,"MASTER TRANSFER");
+  g.AttachControl(individualCurve);
+  individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
   addShape(kBounceShape, IRECT(240, 544, 340, 577), individualControls);
   addShape(kTailShape, IRECT(440, 544, 540, 577), individualControls);
@@ -185,7 +361,7 @@ void AttachEditor(IGraphics& g,
   const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
   const char* names[3]={"LOW","MID","HIGH"};
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
-  std::array<BandExpander*,3> expanders{};
+  auto expanders=std::make_shared<std::array<BandExpander*,3>>();
 
   auto* fullLabel = new ITextControl(IRECT(70, 392, 430, 420),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
@@ -193,8 +369,11 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(fullLabel);
   fullTrackControls.push_back(fullLabel);
 
-  addKnob(kSaturation,"SATURATION",IRECT(1010,382,1095,472),fullTrackControls);
-  addKnob(kTension,"GLOBAL TENSION",IRECT(1120,382,1205,472),fullTrackControls);
+  addKnob(kSaturation,"SATURATION",IRECT(945,382,1030,472),fullTrackControls);
+  auto* globalCurve=new TransferCurveControl(
+    IRECT(1040,378,1218,472),kMasterCurveP1X,"GLOBAL TRANSFER");
+  g.AttachControl(globalCurve);
+  fullTrackControls.push_back(globalCurve);
 
   for(int band=0;band<3;++band) {
     const float x=55.f+band*405.f;
@@ -212,11 +391,11 @@ void AttachEditor(IGraphics& g,
 
     auto* expander = new BandExpander(
       IRECT(x+8.f,605.f,x+352.f,633.f), band,
-      [&expanders](int active) {
+      [expanders](int active) {
         for(int other=0;other<3;++other)
-          if(other!=active && expanders[other]) expanders[other]->Collapse();
+          if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
       });
-    expanders[band]=expander;
+    (*expanders)[band]=expander;
     g.AttachControl(expander);
     fullTrackControls.push_back(expander);
 
@@ -232,12 +411,15 @@ void AttachEditor(IGraphics& g,
     };
 
     addAdvancedKnob(thresholdParams[band],"THRESHOLD",
-                    IRECT(x+20.f,642.f,x+105.f,722.f));
-    addAdvancedKnob(tensionParams[band],"TENSION",
-                    IRECT(x+110.f,642.f,x+195.f,722.f));
-    addAdvancedShape(starts[band]+1,IRECT(x+210.f,642.f,x+340.f,668.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+210.f,675.f,x+340.f,701.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+210.f,708.f,x+340.f,734.f));
+                    IRECT(x+8.f,650.f,x+92.f,730.f));
+    const int curveStarts[3]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
+    const IRECT curveRect(x+98.f,648.f,x+226.f,733.f);
+    auto* bandCurve=new TransferCurveControl(curveRect,curveStarts[band],"BAND TRANSFER");
+    g.AttachControl(bandCurve);
+    expander->AddAdvancedControl(bandCurve,curveRect);
+    addAdvancedShape(starts[band]+1,IRECT(x+235.f,648.f,x+342.f,673.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+235.f,678.f,x+342.f,703.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+235.f,708.f,x+342.f,733.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
