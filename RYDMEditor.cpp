@@ -107,12 +107,13 @@ class TransferCurveControl final : public IControl
 {
 public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
-                        const char* label,const std::atomic<float>* peakDb=nullptr)
+                        const char* label,const std::atomic<float>* peakDb=nullptr,
+                        const std::atomic<float>* outputPeakDb=nullptr)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
                      parameterBase+4,parameterBase+5,extraParameterBase,extraParameterBase+1,
                      extraParameterBase+2,extraParameterBase+3,parameterBase+6,parameterBase+7,
                      parameterBase+8,parameterBase+9}),
-    mLabel(label?label:"CURVE"),mPeakDb(peakDb)
+    mLabel(label?label:"CURVE"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
     SetTooltip("Drag anchors to set input/output dB. Double-click to add a point; right-click a point to remove it or reset the curve.");
   }
@@ -153,10 +154,14 @@ public:
       (static_cast<double>(peakDb)+18.0)/27.0)))*width;
     g.FillRect(IColor(42,220,220,220),IRECT(plot.L,plot.T,peakX,plot.B));
     g.DrawLine(IColor(255,225,225,225),peakX,plot.T,peakX,plot.B,nullptr,1.2f);
-    char peakText[40];
-    std::snprintf(peakText,sizeof(peakText),"INPUT PEAK  %.1f dBFS",peakDb);
-    g.DrawText(IText(8.f,kText,"Roboto-Regular",EAlign::Far),peakText,
-               IRECT(plot.R-145.f,plot.T+2.f,plot.R-3.f,plot.T+14.f));
+    char peakText[48],outputText[48];
+    std::snprintf(peakText,sizeof(peakText),"IN  %.1f dBFS",peakDb);
+    const float outputDb=mOutputPeakDb?mOutputPeakDb->load(std::memory_order_relaxed):-96.0f;
+    std::snprintf(outputText,sizeof(outputText),"OUT  %.1f dBFS",outputDb);
+    g.DrawText(IText(8.f,kText,"Roboto-Regular",EAlign::Near),peakText,
+               IRECT(plot.L+3.f,plot.T+2.f,plot.L+105.f,plot.T+14.f));
+    g.DrawText(IText(8.f,kOrange,"Roboto-Regular",EAlign::Far),outputText,
+               IRECT(plot.R-105.f,plot.T+2.f,plot.R-3.f,plot.T+14.f));
 
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
@@ -306,6 +311,7 @@ private:
 
   std::string mLabel;
   const std::atomic<float>* mPeakDb=nullptr;
+  const std::atomic<float>* mOutputPeakDb=nullptr;
   int mDragKind=0; // 1 = anchor point, 2 = segment bend handle
   int mDragIndex=0;
   double mMouseDownY=0.0,mInitialValue=0.5;
@@ -378,6 +384,7 @@ void AttachEditor(IGraphics& g,
                   const std::atomic<float>* outputWave,
                   const std::atomic<unsigned>* waveWrite,
                   const std::atomic<float>* curvePeakDb,
+                  const std::atomic<float>* outputPeakDb,
                   std::vector<IControl*>& individualControls,
                   std::vector<IControl*>& fullTrackControls)
 {
@@ -434,7 +441,7 @@ void AttachEditor(IGraphics& g,
   }
   auto* individualCurve=new TransferCurveControl(
     IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,
-    "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0]);
+    "INPUT / OUTPUT ENVELOPE  (-18 dB TO +9 dB)",&curvePeakDb[0],&outputPeakDb);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
@@ -464,14 +471,14 @@ void AttachEditor(IGraphics& g,
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
-      IRECT(60,382,1218,550),curveStarts[bank],curveExtraStarts[bank],
-      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2]);
+      IRECT(360,382,1010,550),curveStarts[bank],curveExtraStarts[bank],
+      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],&outputPeakDb);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
     if(bank!=0) curve->Hide(true);
   }
-  auto* bankSelector=new EnvelopeSelectorControl(IRECT(60,354,1218,378),curveBanks);
+  auto* bankSelector=new EnvelopeSelectorControl(IRECT(360,354,1010,378),curveBanks);
   g.AttachControl(bankSelector);
   fullTrackControls.push_back(bankSelector);
 
