@@ -95,70 +95,55 @@ int main()
             "new transient smoothly restores gain after tight Bounce");
   }
   {
-    using rydm::DynamicTension;
-    const double pivot = -24.0;
-    Require(std::abs(DynamicTension::OutputLevelDb(pivot, -100.0)-pivot)<1.0e-12 &&
-            std::abs(DynamicTension::OutputLevelDb(pivot, 100.0)-pivot)<1.0e-12,
-            "TENSION keeps its pivot level fixed");
-    Require(std::abs(DynamicTension::OutputLevelDb(-40.0, 0.0)+40.0)<1.0e-12,
-            "zero TENSION is an exact neutral curve");
-    const double quiet=-48.0, loud=-6.0;
-    const double compressedQuiet=DynamicTension::OutputLevelDb(quiet,-100.0);
-    const double compressedLoud=DynamicTension::OutputLevelDb(loud,-100.0);
-    const double expandedQuiet=DynamicTension::OutputLevelDb(quiet,100.0);
-    const double expandedLoud=DynamicTension::OutputLevelDb(loud,100.0);
-    Require(compressedQuiet>quiet && compressedLoud<loud &&
-            (compressedLoud-compressedQuiet)<(loud-quiet),
-            "negative TENSION bends loud and quiet levels toward each other");
-    Require(expandedQuiet<quiet && expandedLoud>loud &&
-            (expandedLoud-expandedQuiet)>(loud-quiet),
-            "positive TENSION bends loud and quiet levels further apart");
-    Require(DynamicTension::GainDbForLevel(-120.0,-100.0)==0.0,
-            "TENSION does not amplify the noise floor or silence");
-    Require(std::abs(DynamicTension::GainDbForLevel(pivot,100.0))<1.0e-12,
-            "TENSION applies no gain change at its reference level");
-    DynamicTension a,b;
-    double outA=0.0,outB=0.0;
+    const double neutral[rydm::TransferCurve::kParameterCount]={
+      0.25,0.25,0.50,0.50,0.75,0.75,0.50,0.50,0.50,0.50
+    };
+    for(int i=0;i<=100;++i) {
+      const double x=static_cast<double>(i)/100.0;
+      Require(std::abs(rydm::TransferCurve::Evaluate(x,neutral)-x)<1.0e-10,
+              "default transfer curve is an exact 1:1 diagonal");
+    }
+    const double compressed[rydm::TransferCurve::kParameterCount]={
+      0.25,0.34,0.50,0.58,0.75,0.68,0.50,0.50,0.50,0.50
+    };
+    const double expanded[rydm::TransferCurve::kParameterCount]={
+      0.25,0.15,0.50,0.50,0.75,0.88,0.50,0.50,0.50,0.50
+    };
+    const double quietX=0.25,loudX=0.85;
+    const double compressedQuiet=rydm::TransferCurve::Evaluate(quietX,compressed);
+    const double compressedLoud=rydm::TransferCurve::Evaluate(loudX,compressed);
+    const double expandedQuiet=rydm::TransferCurve::Evaluate(quietX,expanded);
+    const double expandedLoud=rydm::TransferCurve::Evaluate(loudX,expanded);
+    Require(compressedQuiet>quietX&&compressedLoud<loudX&&
+            (compressedLoud-compressedQuiet)<(loudX-quietX),
+            "transfer curve can compress the input/output level range");
+    Require(expandedQuiet<quietX&&expandedLoud>loudX&&
+            (expandedLoud-expandedQuiet)>(loudX-quietX),
+            "transfer curve can expand the input/output level range");
+
+    double bentUp[rydm::TransferCurve::kParameterCount]={
+      0.25,0.25,0.50,0.50,0.75,0.75,1.0,0.50,0.50,0.50
+    };
+    double bentDown[rydm::TransferCurve::kParameterCount]={
+      0.25,0.25,0.50,0.50,0.75,0.75,0.0,0.50,0.50,0.50
+    };
+    const double segmentMid=0.125;
+    Require(rydm::TransferCurve::Evaluate(segmentMid,bentUp)>
+            rydm::TransferCurve::Evaluate(segmentMid,neutral)&&
+            rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
+            rydm::TransferCurve::Evaluate(segmentMid,neutral),
+            "segment bend handles change convex/concave contour");
+
+    rydm::DynamicTransferCurve processor;
+    Require(std::abs(processor.Process(0.0,48000.0,neutral)-1.0)<1.0e-12,
+            "transfer curve remains unity at silence");
+    double outputGain=1.0;
     for(int n=0;n<24000;++n) {
       const double sample=0.09*std::sin(2.0*3.141592653589793*110.0*n/48000.0);
-      const double linked=std::abs(sample);
-      outA=a.Process(sample,linked,48000.0,-75.0);
-      outB=b.Process(sample,linked,48000.0,-75.0);
+      outputGain=processor.Process(std::abs(sample),48000.0,compressed);
+      Require(std::isfinite(outputGain)&&outputGain>0.0,
+              "transfer curve processor output remains finite and positive");
     }
-    Require(std::abs(outA-outB)<1.0e-12,
-            "TENSION response is independent of unrelated parameter settings");
-    Require(std::isfinite(outA),"TENSION output remains finite");
-  }
-
-  {
-    // TENSION must alter the distance between quiet and loud passages,
-    // rather than simply scaling the entire signal.
-    auto measureSeparation = [](double amount) {
-      rydm::DynamicTension tension;
-      constexpr double sr = 48000.0;
-      constexpr int segmentSamples = 24000;
-      const double amplitudes[2] = {0.012, 0.50};
-      double rms[2] = {};
-      for (int segment=0; segment<2; ++segment) {
-        double sumSquares = 0.0;
-        for (int n=0; n<segmentSamples; ++n) {
-          const double x = amplitudes[segment] *
-            std::sin(2.0 * 3.141592653589793 * 110.0 * n / sr);
-          const double y = tension.Process(x, std::abs(x), sr, amount);
-          if (n >= segmentSamples / 2) sumSquares += y * y;
-        }
-        rms[segment] = std::sqrt(sumSquares / (segmentSamples / 2));
-      }
-      return 20.0 * std::log10(std::max(rms[1],1.0e-12) /
-                               std::max(rms[0],1.0e-12));
-    };
-    const double neutralSeparation = measureSeparation(0.0);
-    const double compressedSeparation = measureSeparation(-100.0);
-    const double expandedSeparation = measureSeparation(100.0);
-    Require(compressedSeparation < neutralSeparation - 3.0,
-            "negative TENSION audibly reduces quiet-to-loud passage separation");
-    Require(expandedSeparation > neutralSeparation + 3.0,
-            "positive TENSION audibly increases quiet-to-loud passage separation");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
