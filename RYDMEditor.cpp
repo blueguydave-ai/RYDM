@@ -108,7 +108,8 @@ public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,const char* label)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
                      parameterBase+4,parameterBase+5,parameterBase+6,parameterBase+7,
-                     parameterBase+8,parameterBase+9}),
+                     parameterBase+8,parameterBase+9,parameterBase+10,parameterBase+11,
+                     parameterBase+12,parameterBase+13}),
     mLabel(label?label:"CURVE")
   {
     SetTooltip("Drag points to set input/output levels. Drag segment handles to bend the curve. Right-click to reset.");
@@ -148,7 +149,7 @@ public:
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
+        0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[10+i]*2.0-1.0);
       const float hx=plot.L+static_cast<float>(midX)*width;
       const float hy=plot.B-static_cast<float>(midY)*height;
       const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
@@ -197,7 +198,7 @@ public:
       if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
     }
     mMouseDownY=y;
-    mInitialValue=mDragKind==2?values[6+mDragIndex]:0.0;
+    mInitialValue=mDragKind==2?values[10+mDragIndex]:0.0;
   }
 
   void OnMouseDrag(float x,float y,float,float,const IMouseMod&) override
@@ -208,14 +209,14 @@ public:
     const double height=std::max(1.f,plot.B-plot.T);
     if(mDragKind==2) {
       const double bend=Clamp01(mInitialValue+(mMouseDownY-y)/height);
-      SetValueFromUserInput(bend,6+mDragIndex);
+      SetValueFromUserInput(bend,10+mDragIndex);
       return;
     }
     const auto values=ReadValues();
     const int point=mDragIndex;
     const double previousX=point==0?0.0:values[(point-1)*2];
     double nextX=1.0;
-    if(point<2 && values[(point+1)*2]>1.0e-4)
+    if(point<4 && values[(point+1)*2]>1.0e-4)
       nextX=values[(point+1)*2];
     const double inputX=ClampRange((x-plot.L)/width,previousX+0.012,nextX-0.012);
     // Output points are intentionally not monotonic: downward bends are
@@ -230,8 +231,8 @@ public:
   {
     const auto values=ReadValues();
     int slot=-1;
-    if(values[2]<=1.0e-4) slot=1;
-    else if(values[4]<=1.0e-4) slot=2;
+    if(values[6]<=1.0e-4) slot=3;
+    else if(values[8]<=1.0e-4) slot=4;
     if(slot>=0) {
       const IRECT plot=PlotRect();
       const double px=ClampRange((x-plot.L)/std::max(1.f,plot.R-plot.L),0.02,0.98);
