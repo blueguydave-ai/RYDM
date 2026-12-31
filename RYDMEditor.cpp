@@ -458,9 +458,9 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
-  // Full Track uses one large shared envelope editor. The selector switches
-  // the parameter bank being edited; each band and the master retain separate
-  // transfer curves in the DSP.
+  // Full Track keeps the shared envelope at nearly the same dimensions as
+  // Individual Track. Band controls occupy the left column; the graph stays
+  // on the right with independent LOW/MID/HIGH/MASTER parameter banks.
   const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* names[3]={"LOW","MID","HIGH"};
   auto expanders=std::make_shared<std::array<BandExpander*,3>>();
@@ -471,33 +471,33 @@ void AttachEditor(IGraphics& g,
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
-      IRECT(360,382,1010,550),curveStarts[bank],curveExtraStarts[bank],
+      IRECT(650,382,1218,637),curveStarts[bank],curveExtraStarts[bank],
       curveLabels[bank],&curvePeakDb[bank==3?1:bank+2],&outputPeakDb);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
     if(bank!=0) curve->Hide(true);
   }
-  auto* bankSelector=new EnvelopeSelectorControl(IRECT(360,354,1010,378),curveBanks);
+  auto* bankSelector=new EnvelopeSelectorControl(IRECT(650,354,1218,378),curveBanks);
   g.AttachControl(bankSelector);
   fullTrackControls.push_back(bankSelector);
 
-  addKnob(kSaturation,"SATURATION",IRECT(1115.f,565.f,1205.f,642.f),fullTrackControls);
+  addKnob(kSaturation,"SATURATION",IRECT(650.f,650.f,745.f,735.f),fullTrackControls);
 
   for(int band=0;band<3;++band) {
-    const float x=55.f+band*375.f;
-    auto* title=new ITextControl(IRECT(x,540,x+330.f,562),names[band],
+    const float x=28.f+band*202.f;
+    auto* title=new ITextControl(IRECT(x,540,x+184.f,562),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
     fullTrackControls.push_back(title);
     const int primaryParams[3]={starts[band],starts[band]+2,starts[band]+4};
     for(int k=0;k<3;++k) {
-      const float left=x+8.f+k*102.f;
+      const float left=x+4.f+k*59.f;
       addKnob(primaryParams[k],primaryNames[k],
-              IRECT(left,565.f,left+84.f,642.f),fullTrackControls);
+              IRECT(left,565.f,left+54.f,642.f),fullTrackControls);
     }
     auto* expander = new BandExpander(
-      IRECT(x+8.f,646.f,x+322.f,674.f),band,
+      IRECT(x+4.f,646.f,x+180.f,674.f),band,
       [expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
@@ -511,9 +511,9 @@ void AttachEditor(IGraphics& g,
       g.AttachControl(control);
       expander->AddAdvancedControl(control,r);
     };
-    addAdvancedShape(starts[band]+1,IRECT(x+8.f,690.f,x+106.f,715.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+112.f,690.f,x+210.f,715.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+216.f,690.f,x+314.f,715.f));
+    addAdvancedShape(starts[band]+1,IRECT(x+4.f,690.f,x+60.f,715.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+64.f,690.f,x+120.f,715.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+124.f,690.f,x+180.f,715.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
