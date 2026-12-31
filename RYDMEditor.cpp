@@ -216,9 +216,9 @@ public:
       g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),label,
                  IRECT(plot.L-1.f,y-4.f,plot.L+25.f,y+5.f));
     }
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular"),"-\\u221E",
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular"),"-\u221E",
                IRECT(plot.L,plot.B+1.f,plot.L+18.f,plot.B+10.f));
-    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-\\u221E / MUTE",
+    g.DrawText(IText(6.5f,kMuted,"Roboto-Regular",EAlign::Near),"-\u221E / MUTE",
                IRECT(plot.L-1.f,plot.B-8.f,plot.L+54.f,plot.B+1.f));
   }
 
