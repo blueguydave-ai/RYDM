@@ -177,10 +177,9 @@ public:
     // Sauce and tail modulation are applied to the audio sample. Smooth their
     // combined gain independently so large Sauce settings cannot create a
     // sample-to-sample gain discontinuity (click/pop), in either track mode.
-    const double targetGain=transientGain*releaseGain;
-    const double gainCoeff=targetGain>mAppliedGain?mOutputGainAttack:mOutputGainRelease;
-    mAppliedGain+=gainCoeff*(targetGain-mAppliedGain);
-    return input*mAppliedGain;
+    const double gainCoeff=transientGain>mAppliedGain?mOutputGainAttack:mOutputGainRelease;
+    mAppliedGain+=gainCoeff*(transientGain-mAppliedGain);
+    return input*mAppliedGain*releaseGain;
   }
 
   void Reset()
