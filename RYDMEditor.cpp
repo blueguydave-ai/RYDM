@@ -87,7 +87,7 @@ private:
         mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L,y,target.R,y+(target.B-target.T)));
         mAdvanced[i]->SetDirty(false);
       }
-      if(raw>1.0) {
+      if(raw>=1.0) {
         mProgress=mTargetProgress;
         if(!mTargetOpen) for(auto* control:mAdvanced) if(control) control->Hide(true);
         caller->OnEndAnimation();
