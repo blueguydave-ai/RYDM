@@ -59,7 +59,7 @@ public:
                  IRECT(mRECT.L, panelTop, mRECT.R, panelBottom));
 
     g.DrawText(IText(9.f, kMuted, "Roboto-Regular", EAlign::Near),
-               mTargetOpen ? "ADVANCED  -" : "ADVANCED  +", mRECT.GetPadded(10.f, 0.f));
+               mTargetOpen ? "ADVANCED  -" : "ADVANCED  +", IRECT(mRECT.L + 10.f, mRECT.T, mRECT.R, mRECT.B));
   }
 
 private:
@@ -81,7 +81,7 @@ private:
         if (!mAdvanced[i]) continue;
         const IRECT& target = mExpandedRects[i];
         const float y = target.T - 22.f * (1.f - mProgress);
-        mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L, y, target.R, y + target.H()));
+        mAdvanced[i]->SetTargetAndDrawRECTs(IRECT(target.L, y, target.R, y + (target.B - target.T)));
         mAdvanced[i]->SetDirty(false);
       }
       if (raw > 1.0) {
