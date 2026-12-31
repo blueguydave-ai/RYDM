@@ -239,7 +239,7 @@ public:
       mDetectorRelease = OnePole(0.120, sr);
       mGainAttack = OnePole(0.003, sr);
       mGainRelease = OnePole(0.080, sr);
-      mGainMeanCoeff = OnePole(2.0, sr);
+      mGainMeanCoeff = OnePole(8.0, sr);
     }
 
     const double magnitude = std::max(0.0, linkedMagnitude);
