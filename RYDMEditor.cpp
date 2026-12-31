@@ -109,9 +109,9 @@ public:
   TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
                         const char* label,const std::atomic<float>* peakDb=nullptr)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
-                     parameterBase+4,parameterBase+5,parameterBase+6,parameterBase+7,
-                     parameterBase+8,parameterBase+9,extraParameterBase,extraParameterBase+1,
-                     extraParameterBase+2,extraParameterBase+3}),
+                     parameterBase+4,parameterBase+5,extraParameterBase,extraParameterBase+1,
+                     extraParameterBase+2,extraParameterBase+3,parameterBase+6,parameterBase+7,
+                     parameterBase+8,parameterBase+9}),
     mLabel(label?label:"CURVE"),mPeakDb(peakDb)
   {
     SetTooltip("Drag anchors to set input/output dB. Double-click to add a point; right-click a point to remove it or reset the curve.");
