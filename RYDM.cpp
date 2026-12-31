@@ -146,8 +146,9 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
   auto readCurve=[&](int bank,double* values) {
-    for(int i=0;i<10;++i) values[i]=mSmooth[curveStarts[bank]+i];
-    for(int i=0;i<4;++i) values[10+i]=mSmooth[curveExtraStarts[bank]+i];
+    for(int i=0;i<6;++i) values[i]=mSmooth[curveStarts[bank]+i];
+    for(int i=0;i<4;++i) values[6+i]=mSmooth[curveExtraStarts[bank]+i];
+    for(int i=0;i<4;++i) values[10+i]=mSmooth[curveStarts[bank]+6+i];
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
