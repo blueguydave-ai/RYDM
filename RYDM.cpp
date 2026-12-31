@@ -97,6 +97,7 @@ void RYDM::OnReset()
   for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
   for(auto& v : mOutputWave) v.store(0.0f,std::memory_order_relaxed);
   for(auto& v : mCurvePeakDb) v.store(-96.0f,std::memory_order_relaxed);
+  mOutputPeakDb.store(-96.0f,std::memory_order_relaxed);
   mWaveWrite.store(0,std::memory_order_relaxed);
   mWaveDecimator=0;
 }
@@ -120,6 +121,10 @@ void RYDM::OnIdle()
     for(auto* c:mFullTrackControls) if(c) { c->Hide(!full); c->SetDirty(false); }
     mLastUIMode=mode;
   }
+  // Audio meters and waveforms are fed by atomics on the audio thread.
+  // Redraw every idle tick so they animate continuously without knob input.
+  for(auto* c:mIndividualControls) if(c) c->SetDirty(false);
+  for(auto* c:mFullTrackControls) if(c) c->SetDirty(false);
   if(mReactorControl) mReactorControl->SetDirty(false);
 #endif
 }
@@ -246,6 +251,13 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
+    const double actualOutputPeak=std::max(std::abs(limited[0]),
+      nOutChans>1?std::abs(limited[1]):0.0);
+    const float actualOutputDb=static_cast<float>(20.0*std::log10(std::max(actualOutputPeak,1.0e-12)));
+    float heldOutputDb=mOutputPeakDb.load(std::memory_order_relaxed);
+    if(actualOutputDb>=heldOutputDb) heldOutputDb=actualOutputDb;
+    else if((mWaveDecimator&31u)==0u) heldOutputDb=std::max(actualOutputDb,heldOutputDb-0.18f);
+    mOutputPeakDb.store(heldOutputDb,std::memory_order_relaxed);
 
     if((mWaveDecimator++ & 31u)==0u) {
       const unsigned wi=mWaveWrite.load(std::memory_order_relaxed)%RYDMReactor::kSamples;
