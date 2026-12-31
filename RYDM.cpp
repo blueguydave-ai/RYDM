@@ -279,9 +279,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const double overallGain=fullTrack?masterGain:individualGain;
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
-    for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
-    const double actualOutputPeak=std::max(std::abs(limited[0]),
-      nOutChans>1?std::abs(limited[1]):0.0);
+    // Measure the exact sample values handed to the host (after conversion
+    // to the plugin's output sample type), not the higher-precision temporary.
+    double actualOutputPeak=0.0;
+    for(int c=0;c<nOutChans;++c) {
+      outputs[c][s]=static_cast<sample>(limited[c]);
+      actualOutputPeak=std::max(actualOutputPeak,
+        std::abs(static_cast<double>(outputs[c][s])));
+    }
     const float actualOutputDb=static_cast<float>(20.0*std::log10(std::max(actualOutputPeak,1.0e-12)));
     float heldOutputDb=mOutputPeakDb.load(std::memory_order_relaxed);
     if(actualOutputDb>=heldOutputDb) heldOutputDb=actualOutputDb;
