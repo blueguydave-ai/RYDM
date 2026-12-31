@@ -179,7 +179,7 @@ public:
       g.FillCircle(IColor(245,28,30,33),hx,hy,4.1f);
       g.DrawCircle(IColor(255,225,129,91),hx,hy,4.1f,nullptr,1.1f);
       if(curveType!=0) {
-        static const char* typeLabels[5]={"SINGLE","DOUBLE","HOLD","STAIRS","S. STAIRS"};
+        static const char* typeLabels[5]={"SINGLE","DOUBLE","HOLD","STAIRS","SMOOTH STAIRS"};
         g.DrawText(IText(6.f,kOrange,"Roboto-Regular",EAlign::Center),
                    typeLabels[std::max(0,std::min(4,curveType))],
                    IRECT(hx-28.f,hy+5.f,hx+28.f,hy+14.f));
