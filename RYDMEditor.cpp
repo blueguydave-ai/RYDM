@@ -154,7 +154,7 @@ public:
     g.FillRect(IColor(42,220,220,220),IRECT(plot.L,plot.T,peakX,plot.B));
     g.DrawLine(IColor(255,225,225,225),peakX,plot.T,peakX,plot.B,nullptr,1.2f);
     char peakText[40];
-    std::snprintf(peakText,sizeof(peakText),"INPUT PEAK  %.1f dB",peakDb);
+    std::snprintf(peakText,sizeof(peakText),"INPUT PEAK  %.1f dBFS",peakDb);
     g.DrawText(IText(8.f,kText,"Roboto-Regular",EAlign::Far),peakText,
                IRECT(plot.R-145.f,plot.T+2.f,plot.R-3.f,plot.T+14.f));
 
