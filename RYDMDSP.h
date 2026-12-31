@@ -231,14 +231,19 @@ public:
 
   static double SegmentValue(double u,double y0,double y1,double bend)
   {
+    // A bounded, monotonic easing curve. Unlike the previous additive bow,
+    // this never overshoots either anchor, reverses direction, or relies on
+    // clipping to create flat spots near the ends of a segment.
     u=Clamp(u,0.0,1.0);
-    // Extreme handle positions become true step bends; intermediate positions
-    // form smooth convex/concave quadratic Bézier-like segments.
-    if(bend<=-0.98) return u<0.98?y0:y1;
-    if(bend>=0.98) return u<0.02?y0:y1;
-    const double linear=y0+(y1-y0)*u;
-    const double bow=Clamp(bend,-1.0,1.0)*0.85*4.0*u*(1.0-u);
-    return Clamp(linear+bow,0.0,1.0);
+    bend=Clamp(bend,-1.0,1.0);
+    if(u<=0.0) return Clamp(y0,0.0,1.0);
+    if(u>=1.0) return Clamp(y1,0.0,1.0);
+
+    const double smooth=u*u*(3.0-2.0*u);
+    const double eased=bend>=0.0 ? smooth : (2.0*u-smooth);
+    const double amount=std::abs(bend);
+    const double shaped=u+amount*(eased-u);
+    return Clamp(y0+(y1-y0)*shaped,0.0,1.0);
   }
 
   static double Evaluate(double input,const double* p)
@@ -256,24 +261,25 @@ public:
   }
 };
 
-// Stereo-linked level detector and smoothed gain stage. The envelope's
-// transfer mapping is converted to a gain delta and applied to both channels.
+// Stereo-linked peak-envelope compressor. The detector follows the signal
+// once; a short gain smoother only removes zipper/click artefacts. The same
+// mapping is used by the editor and DSP, so the displayed transfer is truthful.
 class DynamicTransferCurve
 {
 public:
   double Process(double linkedMagnitude,double sampleRate,const double* curve)
   {
-    const double sr=std::max(8000.0,sampleRate);
+    const double sr=std::max(8000.0,std::isfinite(sampleRate)?sampleRate:48000.0);
     if(sr!=mSampleRate) {
       mSampleRate=sr;
       mDetectorAttack=OnePole(0.0015,sr);
       mDetectorRelease=OnePole(0.080,sr);
-      mGainAttack=OnePole(0.0020,sr);
-      mGainRelease=OnePole(0.045,sr);
+      mGainAttack=OnePole(0.0005,sr);
+      mGainRelease=OnePole(0.0060,sr);
     }
-    const double magnitude=std::max(0.0,linkedMagnitude);
-    // Peak-envelope detection keeps the transfer curve aligned with the live
-    // dBFS peak marker shown in the editor, rather than using an RMS level.
+
+    const double magnitude=std::isfinite(linkedMagnitude)
+      ? std::max(0.0,linkedMagnitude) : 0.0;
     const double detectorCoeff=magnitude>mPeakEnvelope?mDetectorAttack:mDetectorRelease;
     mPeakEnvelope+=detectorCoeff*(magnitude-mPeakEnvelope);
     const double levelDb=20.0*std::log10(std::max(mPeakEnvelope,1.0e-12));
@@ -282,24 +288,28 @@ public:
     const double outputY=TransferCurve::Evaluate(inputX,curve);
     const double outputDb=TransferCurve::kMinDb+
       outputY*(TransferCurve::kMaxDb-TransferCurve::kMinDb);
-    // Below the graph's lower boundary, retain unity rather than lifting the
-    // noise floor. Within the graph, the curve directly controls level.
-    // The graph's bottom edge is a real gate floor. If the first output
-    // anchor is at -18 dB, material below the graph range is attenuated
-    // to practical silence instead of bypassing the transfer curve.
-    const bool activeSignal = mPeakEnvelope > 1.0e-9;
-    const bool curveAtMuteFloor = activeSignal && levelDb >= TransferCurve::kMinDb &&
-      outputY <= 1.0e-4;
-    const bool hardGateBelowRange = activeSignal && levelDb < TransferCurve::kMinDb &&
-      curve[1] <= 1.0e-4 && curve[3] <= 1.0e-4;
-    const double requestedGainDb=(curveAtMuteFloor || hardGateBelowRange)
+
+    // The graph floor is the gate state. A flat floor segment therefore
+    // genuinely closes the gate, including for signals below the graph range.
+    // A rising first segment remains neutral below range by default.
+    const bool activeSignal=mPeakEnvelope>1.0e-9;
+    const bool gateInsideRange=levelDb>=TransferCurve::kMinDb && outputY<=1.0e-4;
+    const bool gateBelowRange=levelDb<TransferCurve::kMinDb &&
+      curve[1]<=1.0e-4 && curve[3]<=1.0e-4;
+    const double requestedGainDb=(activeSignal && (gateInsideRange||gateBelowRange))
       ? -96.0 : (levelDb<TransferCurve::kMinDb
         ? 0.0 : Clamp(outputDb-levelDb,-96.0,36.0));
+
+    // More attenuation uses the fast coefficient; recovery is deliberately
+    // slower to avoid chatter around a threshold or a rapidly moving signal.
     const double gainCoeff=requestedGainDb<mGainDb?mGainAttack:mGainRelease;
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
-    return std::pow(10.0,mGainDb/20.0);
+    if(!std::isfinite(mGainDb)) mGainDb=0.0;
+    return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
   }
+
   void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; }
+
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorAttack=0.0,mDetectorRelease=0.0;
@@ -341,8 +351,10 @@ public:
                    double drive, bool enabled, double* wetOut)
   {
     // The nonlinear normalization is unnecessary when saturation is bypassed.
-    const double normalizer = enabled
-      ? std::max(std::tanh(std::max(1.0, drive)), 1.0e-9) : 1.0;
+    // Divide by drive (not tanh(drive)) so the small-signal slope stays
+    // at unity. The old normalization added roughly 2.4 dB even at zero drive.
+    const double safeDrive=std::max(1.0,drive);
+    const double normalizer=enabled?safeDrive:1.0;
     for (int c=0;c<channels;++c) {
       wetOut[c]=mWet[c][mPos];
       if (!enabled) {
@@ -354,7 +366,7 @@ public:
         for(int phase=1;phase<=4;++phase) {
           const double t=static_cast<double>(phase)/4.0;
           const double interpolated=previous+(wetIn[c]-previous)*t;
-          sum+=std::tanh(std::max(1.0,drive)*interpolated)/normalizer;
+          sum+=std::tanh(safeDrive*interpolated)/normalizer;
         }
         mPrevious[c]=wetIn[c];
         mWet[c][mPos]=sum*0.25;
