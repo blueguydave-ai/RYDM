@@ -143,9 +143,9 @@ public:
       previousX=px; previousY=py;
     }
 
-    double nodeX[5],nodeY[5];
-    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY);
-    for(int i=0;i<4;++i) {
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0;
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount);
+    for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
         0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
@@ -156,7 +156,7 @@ public:
       g.FillCircle(IColor(245,28,30,33),hx,hy,4.1f);
       g.DrawCircle(IColor(255,225,129,91),hx,hy,4.1f,nullptr,1.1f);
     }
-    for(int i=1;i<4;++i) {
+    for(int i=1;i<nodeCount-1;++i) {
       const float px=plot.L+static_cast<float>(nodeX[i])*width;
       const float py=plot.B-static_cast<float>(nodeY[i])*height;
       g.FillCircle(IColor(255,232,225,215),px,py,4.4f);
@@ -179,16 +179,16 @@ public:
     const double width=std::max(1.f,plot.R-plot.L);
     const double height=std::max(1.f,plot.B-plot.T);
     const auto values=ReadValues();
-    double nodeX[5],nodeY[5];
-    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY);
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0;
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount);
     double best=18.0*18.0;
     mDragKind=0;
-    for(int i=1;i<4;++i) {
+    for(int i=1;i<nodeCount-1;++i) {
       const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
       if(d2<best) { best=d2; mDragKind=1; mDragIndex=i-1; }
     }
-    for(int i=0;i<4;++i) {
+    for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const double midY=rydm::TransferCurve::SegmentValue(
         0.5,nodeY[i],nodeY[i+1],nodeX[i+1]-nodeX[i],values[6+i]*2.0-1.0);
