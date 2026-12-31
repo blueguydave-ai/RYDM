@@ -180,9 +180,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       if (fullTrack && selected) {
         const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
         const double tension=mSmooth[tensionParams[b]];
-        const double tensionGain=mBandTension[b].Process(1.0,linked[b],sr,tension);
-        bandL[b] *= gains[b] * tensionGain;
-        bandR[b] *= gains[b] * tensionGain;
+        // Feed TENSION the band after Sauce/Bounce/Tail/Threshold have
+        // shaped it, not the untouched splitter output.
+        const double processedL=bandL[b]*gains[b];
+        const double processedR=bandR[b]*gains[b];
+        const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
+        const double tensionGain=mBandTension[b].Process(1.0,processedLinked,sr,tension);
+        bandL[b]=processedL*tensionGain;
+        bandR[b]=processedR*tensionGain;
         gains[b]=1.0;
       }
     }
@@ -192,12 +197,15 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double high=(c==0?bandL[2]:bandR[2])*gains[2];
       wet[c]=low+mid+high;
     }
-    const double linkedWet=std::max(std::abs(wet[0]),nOutChans>1?std::abs(wet[1]):0.0);
+    // Saturation is part of the upstream sound. Master TENSION therefore
+    // detects the saturated, summed signal and changes only its dynamics.
+    mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
+    const double linkedWet=std::max(std::abs(delayedWet[0]),
+                                    nOutChans>1?std::abs(delayedWet[1]):0.0);
     const double overallGain=fullTrack
       ? mGlobalTension.Process(1.0,linkedWet,sr,mSmooth[kTension])
       : mIndividualTension.Process(1.0,linkedWet,sr,mSmooth[kTension]);
-    for(int c=0;c<nOutChans;++c) wet[c]*=overallGain;
-    mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
+    for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     for(int c=0;c<nOutChans;++c) outputs[c][s]=static_cast<sample>(limited[c]);
 
