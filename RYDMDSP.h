@@ -264,11 +264,10 @@ public:
         shaped=(step+eased)/static_cast<double>(steps);
         break;
       }
-      default: { // Single Curve: bounded convex/concave bend, never overshoots.
-        const double linear=u;
-        const double bow=bend*0.24*4.0*u*(1.0-u);
-        shaped=Clamp(linear+bow,0.0,1.0);
-        break;
+      default: { // Single Curve: bounded vertical bow, never overshoots either anchor.
+        const double linear=y0+(y1-y0)*u;
+        const double bow=bend*0.24*std::abs(y1-y0)*4.0*u*(1.0-u);
+        return Clamp(linear+bow,0.0,1.0);
       }
     }
     return Clamp(y0+(y1-y0)*shaped,0.0,1.0);
