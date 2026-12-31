@@ -307,7 +307,7 @@ public:
     // A rising first segment remains neutral below range by default.
     const bool activeSignal=mPeakEnvelope>1.0e-9;
     const bool gateInsideRange=levelDb>=TransferCurve::kMinDb &&
-      TransferCurve::IsFloorSegment(inputX,curve);
+      outputY<=1.0e-4 && TransferCurve::IsFloorSegment(inputX,curve);
     bool gateBelowRange=false;
     if(levelDb<TransferCurve::kMinDb) {
       double pointX[5]{},pointY[5]{};
