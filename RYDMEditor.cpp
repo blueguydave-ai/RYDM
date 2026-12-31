@@ -61,26 +61,28 @@ void AttachEditor(IGraphics& g,
   };
 
   // Individual mode: generous spacing, with four distinct control positions.
-  addKnob(1, "SAUCE", IRECT(180, 420, 320, 560), individualControls);
-  addKnob(3, "BOUNCE", IRECT(450, 420, 590, 560), individualControls);
-  addKnob(5, "TAIL", IRECT(720, 420, 860, 560), individualControls);
-  addKnob(8, "SATURATION", IRECT(990, 420, 1130, 560), individualControls);
-  addShape(2, IRECT(180, 574, 320, 607), individualControls);
-  addShape(4, IRECT(450, 574, 590, 607), individualControls);
-  addShape(6, IRECT(720, 574, 860, 607), individualControls);
+  addKnob(1, "SAUCE", IRECT(105, 420, 215, 530), individualControls);
+  addKnob(3, "BOUNCE", IRECT(330, 420, 440, 530), individualControls);
+  addKnob(5, "TAIL", IRECT(555, 420, 665, 530), individualControls);
+  addKnob(28, "THRESHOLD", IRECT(780, 420, 890, 530), individualControls);
+  addKnob(8, "SATURATION", IRECT(1005, 420, 1115, 530), individualControls);
+  addShape(2, IRECT(105, 544, 215, 577), individualControls);
+  addShape(4, IRECT(330, 544, 440, 577), individualControls);
+  addShape(6, IRECT(555, 544, 665, 577), individualControls);
 
-  auto* freq = new IVTabSwitchControl(IRECT(450, 650, 860, 686), 7,
+  auto* freq = new IVTabSwitchControl(IRECT(330, 625, 890, 661), 7,
                                       {"LOW", "MID", "HIGH", "ALL"},
                                       "", TabStyle());
   g.AttachControl(freq);
   individualControls.push_back(freq);
-  auto* individualLabel = new ITextControl(IRECT(62, 653, 300, 681),
+  auto* individualLabel = new ITextControl(IRECT(62, 628, 300, 656),
                                            "INDIVIDUAL TRACK", IText(10.f, kMuted));
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
   // Full Track: three equal-width bands, each with its own dynamics controls.
   const int starts[3] = {9, 15, 21};
+  const int thresholdParams[3] = {29, 30, 31};
   const char* names[3] = {"LOW", "MID", "HIGH"};
   for (int band = 0; band < 3; ++band) {
     const float x = 70.f + band * 390.f;
@@ -89,13 +91,16 @@ void AttachEditor(IGraphics& g,
     g.AttachControl(title);
     fullTrackControls.push_back(title);
 
-    addKnob(starts[band], "SAUCE", IRECT(x + 5.f, 455, x + 115.f, 565), fullTrackControls);
-    addKnob(starts[band] + 2, "BOUNCE", IRECT(x + 120.f, 455, x + 230.f, 565), fullTrackControls);
-    addKnob(starts[band] + 4, "TAIL", IRECT(x + 235.f, 455, x + 345.f, 565), fullTrackControls);
-    addShape(starts[band] + 1, IRECT(x + 5.f, 580, x + 115.f, 611), fullTrackControls);
-    addShape(starts[band] + 3, IRECT(x + 120.f, 580, x + 230.f, 611), fullTrackControls);
-    addShape(starts[band] + 5, IRECT(x + 235.f, 580, x + 345.f, 611), fullTrackControls);
+    addKnob(starts[band], "SAUCE", IRECT(x + 5.f, 455, x + 85.f, 535), fullTrackControls);
+    addKnob(starts[band] + 2, "BOUNCE", IRECT(x + 90.f, 455, x + 170.f, 535), fullTrackControls);
+    addKnob(starts[band] + 4, "TAIL", IRECT(x + 175.f, 455, x + 255.f, 535), fullTrackControls);
+    addKnob(thresholdParams[band], "THRESHOLD", IRECT(x + 265.f, 455, x + 345.f, 535), fullTrackControls);
+    addShape(starts[band] + 1, IRECT(x + 5.f, 550, x + 85.f, 581), fullTrackControls);
+    addShape(starts[band] + 3, IRECT(x + 90.f, 550, x + 170.f, 581), fullTrackControls);
+    addShape(starts[band] + 5, IRECT(x + 175.f, 550, x + 255.f, 581), fullTrackControls);
   }
+
+  addKnob(8, "SATURATION", IRECT(1060, 610, 1170, 720), fullTrackControls);
 
   auto* fullLabel = new ITextControl(IRECT(70, 653, 370, 681),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
