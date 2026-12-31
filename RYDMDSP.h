@@ -287,9 +287,10 @@ public:
     // The graph's bottom edge is a real gate floor. If the first output
     // anchor is at -18 dB, material below the graph range is attenuated
     // to practical silence instead of bypassing the transfer curve.
+    const bool curveAtMuteFloor = outputY <= 1.0e-4;
     const bool hardGateBelowRange = levelDb < TransferCurve::kMinDb &&
-      curve[1] <= 1.0e-4;
-    const double requestedGainDb=hardGateBelowRange
+      curve[1] <= 1.0e-4 && curve[3] <= 1.0e-4;
+    const double requestedGainDb=(curveAtMuteFloor || hardGateBelowRange)
       ? -96.0 : (levelDb<TransferCurve::kMinDb
         ? 0.0 : Clamp(outputDb-levelDb,-96.0,36.0));
     const double gainCoeff=requestedGainDb<mGainDb?mGainAttack:mGainRelease;
