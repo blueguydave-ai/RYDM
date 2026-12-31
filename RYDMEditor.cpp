@@ -60,7 +60,7 @@ void AttachEditor(IGraphics& g,
     group.push_back(c);
   };
 
-  // Individual mode: generous spacing, with four distinct control positions.
+  // Individual mode: five evenly spaced controls with response selectors below the first three.
   addKnob(1, "SAUCE", IRECT(105, 420, 215, 530), individualControls);
   addKnob(3, "BOUNCE", IRECT(330, 420, 440, 530), individualControls);
   addKnob(5, "TAIL", IRECT(555, 420, 665, 530), individualControls);
@@ -100,7 +100,7 @@ void AttachEditor(IGraphics& g,
     addShape(starts[band] + 5, IRECT(x + 175.f, 550, x + 255.f, 581), fullTrackControls);
   }
 
-  addKnob(8, "SATURATION", IRECT(1060, 610, 1170, 720), fullTrackControls);
+  addKnob(8, "SATURATION", IRECT(585, 610, 695, 720), fullTrackControls);
 
   auto* fullLabel = new ITextControl(IRECT(70, 653, 370, 681),
                                      "FULL TRACK  /  THREE-BAND CONTROL",
