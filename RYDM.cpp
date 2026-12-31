@@ -179,9 +179,15 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
 
   for(int s=0;s<nFrames;++s) {
     for(int p=0;p<kNumParams;++p) {
-      // Curve type enums are discrete; interpolating between enum values would
-      // briefly select unintended curve modes during a user change.
-      if(p>=kIndividualCurveType0) mSmooth[p]=target[p];
+      // Enum parameters are discrete. Interpolating them would briefly select
+      // unintended bands, modes or curve shapes during a user change.
+      const bool discrete=p==kMode || p==kSauceShape || p==kBounceShape ||
+        p==kTailShape || p==kFrequency ||
+        p==kLowSauceShape || p==kLowBounceShape || p==kLowTailShape ||
+        p==kMidSauceShape || p==kMidBounceShape || p==kMidTailShape ||
+        p==kHighSauceShape || p==kHighBounceShape || p==kHighTailShape ||
+        p>=kIndividualCurveType0;
+      if(discrete) mSmooth[p]=target[p];
       else mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
     }
     const bool fullTrack=mSmooth[kMode]>=0.5;
