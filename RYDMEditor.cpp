@@ -29,7 +29,7 @@ void AttachEditor(IGraphics& g,
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
   g.AttachControl(new ITextControl(IRECT(58, 25, 420, 84), "RYDM", IText(43.f, kText, "Roboto-Regular")));
-  g.AttachControl(new ITextControl(IRECT(930, 38, 1218, 78), "by waytoojayy",
+  g.AttachControl(new ITextControl(IRECT(58, 25, 1218, 84), "by waytoojayy",
                                    IText(22.f, kMuted, "Roboto-Regular", EAlign::Far)));
   g.AttachControl(new ITextControl(IRECT(60, 101, 540, 126),
                                    "TRANSIENT  /  TAIL SHAPING", IText(10.f, kMuted, "Roboto-Regular")));
