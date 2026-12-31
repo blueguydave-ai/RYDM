@@ -50,6 +50,11 @@ public:
 class BandDynamics
 {
 public:
+  static double ThresholdWeightDb(double levelDb, double thresholdDb)
+  {
+    const double position = Clamp((levelDb - (thresholdDb - 18.0)) / 36.0, 0.0, 1.0);
+    return position * position * (3.0 - 2.0 * position);
+  }
   double Process(double input, double linkedMagnitude, double sampleRate,
                  double sauceDb, int sauceShape, double bounce,
                  int bounceShape, double tail, int tailShape,
@@ -83,8 +88,7 @@ public:
     const double thresholdCoeff = linkedMagnitude > mThresholdEnv ? mThresholdAttack : mThresholdRelease;
     mThresholdEnv += thresholdCoeff * (linkedMagnitude - mThresholdEnv);
     const double levelDb = 20.0 * std::log10(std::max(mThresholdEnv, 1.0e-9));
-    const double thresholdPosition = Clamp((levelDb - (thresholdDb - 18.0)) / 36.0, 0.0, 1.0);
-    const double thresholdTarget = thresholdPosition * thresholdPosition * (3.0 - 2.0 * thresholdPosition);
+    const double thresholdTarget = ThresholdWeightDb(levelDb, thresholdDb);
     const double thresholdWeightCoeff = thresholdTarget > mThresholdWeight ? mThresholdWeightAttack : mThresholdWeightRelease;
     mThresholdWeight += thresholdWeightCoeff * (thresholdTarget - mThresholdWeight);
 
