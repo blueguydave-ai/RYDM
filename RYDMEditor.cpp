@@ -10,6 +10,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <string>
 #include <utility>
 
 using namespace iplug::igraphics;
@@ -337,7 +338,7 @@ void AttachEditor(IGraphics& g,
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
   auto* individualCurve=new TransferCurveControl(
-    IRECT(1030,416,1218,542),kMasterCurveP1X,"MASTER TRANSFER");
+    IRECT(1030,416,1218,542),kIndividualCurveP1X,"INDIVIDUAL TRANSFER");
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
@@ -354,11 +355,10 @@ void AttachEditor(IGraphics& g,
   g.AttachControl(individualLabel);
   individualControls.push_back(individualLabel);
 
-  // Full Track: three primary controls per band. Threshold, TENSION and
-  // response selectors live in a smooth, single-open advanced accordion.
+  // Full Track: three primary controls per band. Threshold, the band curve,
+  // and response selectors live in a clear, single-open advanced accordion.
   const int starts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int thresholdParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
-  const int tensionParams[3]={kLowTension,kMidTension,kHighTension};
   const char* names[3]={"LOW","MID","HIGH"};
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
   auto expanders=std::make_shared<std::array<BandExpander*,3>>();
