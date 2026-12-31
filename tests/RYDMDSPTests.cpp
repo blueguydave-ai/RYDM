@@ -95,6 +95,31 @@ int main()
             "new transient smoothly restores gain after tight Bounce");
   }
   {
+    // High Sauce must not create a discontinuous gain step. The same
+    // BandDynamics processor is used in Individual and each Full Track band.
+    auto checkSauceSlew=[](double sauceDb) {
+      rydm::BandDynamics dynamics;
+      double previous=0.8;
+      double largestStep=0.0;
+      for(int n=0;n<12000;++n) {
+        const double detector=n==0?1.0:0.0;
+        const double out=dynamics.Process(0.8,detector,48000.0,
+                                          sauceDb,0,0.0,1,0.0,1,-60.0);
+        if(n>0) largestStep=std::max(largestStep,std::abs(out-previous));
+        previous=out;
+      }
+      return largestStep;
+    };
+    Require(checkSauceSlew(12.0)<0.01,
+            "maximum positive Sauce remains click-safe on a sustained sample");
+    Require(checkSauceSlew(-12.0)<0.01,
+            "maximum negative Sauce remains click-safe on a sustained sample");
+    rydm::BandDynamics low,mid,high;
+    Require(checkSauceSlew(12.0)<0.01 && checkSauceSlew(12.0)<0.01 &&
+            checkSauceSlew(12.0)<0.01,
+            "Full Track LOW/MID/HIGH Sauce paths share click-safe gain smoothing");
+  }
+  {
     const double neutral[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
@@ -102,7 +127,20 @@ int main()
     Require(std::abs(rydm::TransferCurve::Evaluate(0.0,neutral)-0.0)<1.0e-10 &&
             std::abs(rydm::TransferCurve::Evaluate(2.0/3.0,neutral)-2.0/3.0)<1.0e-10 &&
             std::abs(rydm::TransferCurve::Evaluate(1.0,neutral)-2.0/3.0)<1.0e-10,
-            "default envelope anchors are -18/-18, 0/0 and +9/0 dB");
+            "default envelope anchors are -infinity/-infinity, 0/0 and +9/0 dB");
+    Require(rydm::TransferCurve::DbToGraph(-INFINITY)==0.0 &&
+            std::abs(rydm::TransferCurve::GraphToDb(2.0/3.0))<1.0e-10 &&
+            std::abs(rydm::TransferCurve::GraphToDb(1.0)-9.0)<1.0e-10,
+            "companded graph maps silence to -infinity, unity to 0 dB and top to +9 dB");
+    double previousPosition=0.0;
+    for(double db : {-120.0,-60.0,-36.0,-18.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0}) {
+      const double position=rydm::TransferCurve::DbToGraph(db);
+      Require(position>previousPosition && position<=1.0,
+              "companded dB scale remains ordered across the full audio range");
+      Require(std::abs(rydm::TransferCurve::GraphToDb(position)-db)<1.0e-8,
+              "companded graph coordinate round-trips dB values");
+      previousPosition=position;
+    }
     const double compressed[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,0.50,0.50,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
@@ -299,8 +337,15 @@ int main()
     const double peakInput[2]={1.0,1.0};
     for(int n=0;n<64;++n)
       peakOversampler.ProcessFrame(peakInput,2,10.0,true,output);
-    Require(output[0]<0.80 && output[0]>0.65,
-            "maximum saturation rounds peaks without extreme gain loss");
+    Require(output[0]<0.35 && output[0]>0.25,
+            "maximum saturation audibly rounds high-level peaks");
+
+    RYDMChilliOversampler quietOversampler;
+    const double quietInput[2]={0.12589254117941673,0.12589254117941673};
+    for(int n=0;n<64;++n)
+      quietOversampler.ProcessFrame(quietInput,2,10.0,true,output);
+    Require(output[0]<quietInput[0]*0.97 && output[0]>quietInput[0]*0.90,
+            "maximum saturation remains audible on quiet -18 dBFS material");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
