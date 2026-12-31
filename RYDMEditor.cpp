@@ -1,3 +1,4 @@
+#include "RYDM.h"
 #include "RYDMEditor.h"
 #include "IControls.h"
 #include "RYDMControls.h"
