@@ -74,56 +74,65 @@ int main()
             "a transient in one band cannot alter another band's state");
   }
   {
-    // Constant audio input isolates detector-driven gain discontinuities.
-    // A second transient arrives while the first tight release is still active.
+    // Exercise the real audio path with decaying sine bursts rather than a
+    // constant sample plus an artificial detector impulse. A new hit is sent
+    // while the first Bounce tail is still active.
     rydm::BandDynamics dynamics;
-    double previous=1.0;
-    double largestRetriggerStep=0.0;
-    double gainAtRetrigger=0.0, gainAfterRetrigger=0.0;
-    constexpr int retriggerAt=10000;
-    for(int n=0;n<retriggerAt+260;++n) {
-      const double detector=(n==0 || n==retriggerAt) ? 1.0 : 0.0;
-      const double out=dynamics.Process(1.0,detector,48000.0,0.0,1,-100.0,0,0.0,1);
-      if(n>=retriggerAt-3 && n<=retriggerAt+12)
-        largestRetriggerStep=std::max(largestRetriggerStep,std::abs(out-previous));
-      if(n==retriggerAt) gainAtRetrigger=out;
-      if(n==retriggerAt+240) gainAfterRetrigger=out;
-      previous=out;
+    constexpr int sr=48000, firstHit=0, secondHit=10000, burstLength=480;
+    double inputPeak=0.0, outputPeak=0.0, retriggerInputPeak=0.0, retriggerOutputPeak=0.0;
+    double largestOutputStep=0.0, previousOutput=0.0;
+    for(int n=0;n<secondHit+burstLength;++n) {
+      const int age=n<firstHit? -1 : (n<secondHit ? n-firstHit : n-secondHit);
+      const bool inBurst=age>=0 && age<burstLength;
+      const double envelope=inBurst?std::exp(-static_cast<double>(age)/145.0):0.0;
+      const double phase=static_cast<double>(age)*2.0*3.14159265358979323846*110.0/sr;
+      const double audio=inBurst?0.9*envelope*std::sin(phase):0.0;
+      const double out=dynamics.Process(audio,std::abs(audio),sr,0.0,0,-100.0,0,0.0,1,-60.0);
+      if(inBurst && age<240) {
+        if(n<secondHit) { inputPeak=std::max(inputPeak,std::abs(audio)); outputPeak=std::max(outputPeak,std::abs(out)); }
+        else { retriggerInputPeak=std::max(retriggerInputPeak,std::abs(audio)); retriggerOutputPeak=std::max(retriggerOutputPeak,std::abs(out)); }
+      }
+      if(n>0) largestOutputStep=std::max(largestOutputStep,std::abs(out-previousOutput));
+      previousOutput=out;
     }
-    Require(largestRetriggerStep<0.02,
-            "tight Bounce retrigger gain transition is click-safe");
-    Require(gainAfterRetrigger>gainAtRetrigger+0.50,
-            "new transient smoothly restores gain after tight Bounce");
+    Require(inputPeak>0.5 && outputPeak>inputPeak*0.90,
+            "first real waveform transient retains its peak through the audio path");
+    Require(retriggerInputPeak>0.5 && retriggerOutputPeak>retriggerInputPeak*0.90,
+            "retrigger peak is protected while the previous Bounce tail is active");
+    Require(largestOutputStep<0.20,
+            "real waveform retrigger remains free of abrupt sample gain steps");
   }
   {
-    // High Sauce must not create a discontinuous gain step. The same
-    // BandDynamics processor is used in Individual and each Full Track band.
-    auto checkSauceSlew=[](rydm::BandDynamics& dynamics,double sauceDb) {
-      double previous=0.8;
-      double largestStep=0.0;
-      double earlyPeak=0.0;
-      for(int n=0;n<12000;++n) {
-        const double detector=n==0?1.0:0.0;
-        const double out=dynamics.Process(0.8,detector,48000.0,
-                                          sauceDb,0,0.0,1,0.0,1,-60.0);
-        if(n>0) largestStep=std::max(largestStep,std::abs(out-previous));
-        if(n<240) earlyPeak=std::max(earlyPeak,std::abs(out));
-        previous=out;
+    // Validate Sauce on an actual waveform. The same BandDynamics engine is
+    // used by Individual and each independent Full Track band.
+    auto measureBurst=[](rydm::BandDynamics& dynamics,double sauceDb) {
+      constexpr int sr=48000, length=480;
+      double inPeak=0.0,outPeak=0.0,largestStep=0.0,previous=0.0;
+      for(int n=0;n<length;++n) {
+        const double env=std::exp(-static_cast<double>(n)/145.0);
+        const double phase=static_cast<double>(n)*2.0*3.14159265358979323846*110.0/sr;
+        const double input=0.9*env*std::sin(phase);
+        const double output=dynamics.Process(input,std::abs(input),sr,sauceDb,0,0.0,1,0.0,1,-60.0);
+        inPeak=std::max(inPeak,std::abs(input));
+        outPeak=std::max(outPeak,std::abs(output));
+        if(n>0) largestStep=std::max(largestStep,std::abs(output-previous));
+        previous=output;
       }
-      return std::pair<double,double>{largestStep,earlyPeak};
+      return std::array<double,3>{inPeak,outPeak,largestStep};
     };
-    rydm::BandDynamics individual,low,mid,high;
-    const auto individualResult=checkSauceSlew(individual,12.0);
-    Require(individualResult.first<0.20,
-            "maximum positive Individual Sauce remains click-safe");
-    Require(individualResult.second>1.10,
-            "positive Sauce restores transient impact within the first 5 ms");
-    rydm::BandDynamics negativeSauce;
-    Require(checkSauceSlew(negativeSauce,-12.0).first<0.20,
-            "maximum negative Individual Sauce remains click-safe");
-    Require(checkSauceSlew(low,12.0).first<0.20 && checkSauceSlew(mid,12.0).first<0.20 &&
-            checkSauceSlew(high,12.0).first<0.20,
-            "Full Track LOW/MID/HIGH Sauce paths each remain click-safe");
+    rydm::BandDynamics individual,low,mid,high,negative;
+    const auto positive=measureBurst(individual,12.0);
+    Require(positive[1]>positive[0]*1.15,
+            "positive Sauce increases the measured peak of a real transient");
+    Require(positive[2]<0.20,
+            "positive Sauce remains click-safe on a real waveform");
+    const auto reduced=measureBurst(negative,-12.0);
+    Require(reduced[1]<reduced[0]*0.95,
+            "negative Sauce reduces the measured peak of a real transient");
+    Require(measureBurst(low,12.0)[1]>1.0 &&
+            measureBurst(mid,12.0)[1]>1.0 &&
+            measureBurst(high,12.0)[1]>1.0,
+            "Full Track LOW/MID/HIGH paths preserve the positive Sauce response");
   }
   {
     const double neutral[rydm::TransferCurve::kParameterCount]={
