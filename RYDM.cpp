@@ -178,7 +178,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   };
 
   for(int s=0;s<nFrames;++s) {
-    for(int p=0;p<kNumParams;++p) mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
+    for(int p=0;p<kNumParams;++p) {
+      // Curve type enums are discrete; interpolating between enum values would
+      // briefly select unintended curve modes during a user change.
+      if(p>=kIndividualCurveType0) mSmooth[p]=target[p];
+      else mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
+    }
     const bool fullTrack=mSmooth[kMode]>=0.5;
     const int frequency=static_cast<int>(ClampValue(std::round(mSmooth[kFrequency]),0.0,3.0));
     const double saturation=ClampValue(mSmooth[kSaturation]/100.0,0.0,1.0);
