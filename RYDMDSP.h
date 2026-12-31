@@ -116,6 +116,11 @@ public:
     else
       mSamplesSinceTransient += 1.0;
 
+    // While no release is active, let the weight follow the live detector so
+    // sustained/soft material is not stuck with the previous hit's weighting.
+    if (!newTransient && !mTailActive && !transientOn)
+      mEventThresholdWeight = mThresholdWeight;
+
     // Threshold scales Sauce, Bounce and Tail together for this detected hit.
     // Holding the weight through its release preserves the intended tail shape.
     sauceDb *= mEventThresholdWeight;
