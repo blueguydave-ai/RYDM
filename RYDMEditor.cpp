@@ -106,12 +106,12 @@ private:
 class TransferCurveControl final : public IControl
 {
 public:
-  TransferCurveControl(const IRECT& bounds,int parameterBase,const char* label,
-                        const std::atomic<float>* peakDb=nullptr)
+  TransferCurveControl(const IRECT& bounds,int parameterBase,int extraParameterBase,
+                        const char* label,const std::atomic<float>* peakDb=nullptr)
   : IControl(bounds,{parameterBase,parameterBase+1,parameterBase+2,parameterBase+3,
                      parameterBase+4,parameterBase+5,parameterBase+6,parameterBase+7,
-                     parameterBase+8,parameterBase+9,parameterBase+10,parameterBase+11,
-                     parameterBase+12,parameterBase+13}),
+                     parameterBase+8,parameterBase+9,extraParameterBase,extraParameterBase+1,
+                     extraParameterBase+2,extraParameterBase+3}),
     mLabel(label?label:"CURVE"),mPeakDb(peakDb)
   {
     SetTooltip("Drag anchors to set input/output dB. Double-click to add a point; right-click a point to remove it or reset the curve.");
@@ -460,11 +460,13 @@ void AttachEditor(IGraphics& g,
   auto expanders=std::make_shared<std::array<BandExpander*,3>>();
   const char* primaryNames[3]={"SAUCE","BOUNCE","TAIL"};
   const int curveStarts[4]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X,kMasterCurveP1X};
+  const int curveExtraStarts[4]={kLowCurveP4X,kMidCurveP4X,kHighCurveP4X,kMasterCurveP4X};
   const char* curveLabels[4]={"LOW TRANSFER","MID TRANSFER","HIGH TRANSFER","MASTER TRANSFER"};
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
-      IRECT(60,382,1218,550),curveStarts[bank],curveLabels[bank],&curvePeakDb[bank==3?1:bank+2]);
+      IRECT(60,382,1218,550),curveStarts[bank],curveExtraStarts[bank],
+      curveLabels[bank],&curvePeakDb[bank==3?1:bank+2]);
     g.AttachControl(curve);
     curveBanks[static_cast<size_t>(bank)]=curve;
     fullTrackControls.push_back(curve);
