@@ -183,8 +183,8 @@ public:
     const double width=std::max(1.f,plot.R-plot.L);
     const double height=std::max(1.f,plot.B-plot.T);
     const auto values=ReadValues();
-    double nodeX[5]{},nodeY[5]{}; int nodeCount=0;
-    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount);
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
     double best=18.0*18.0;
     mDragKind=0;
     for(int i=0;i<nodeCount;++i) {
