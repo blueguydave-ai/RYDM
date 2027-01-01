@@ -333,8 +333,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const int attackParams[3]={kLowAttack,kMidAttack,kHighAttack};
       const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
       const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+      const double envelopeAttack=fullTrack?mSmooth[attackParams[b]]:0.12;
+      const double envelopeRelease=fullTrack?mSmooth[releaseParams[b]]:25.0;
+      const double envelopeSustain=fullTrack?mSmooth[sustainParams[b]]:0.0;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,
-        thresholdDb,mSmooth[attackParams[b]],mSmooth[releaseParams[b]],mSmooth[sustainParams[b]]);
+        thresholdDb,envelopeAttack,envelopeRelease,envelopeSustain);
       gains[b]=selected?bandGain:1.0;
       bandEnvelopeGainLast[b]=gains[b];
 
