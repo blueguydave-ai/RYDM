@@ -2,7 +2,7 @@ name: Build RYDM VST3 and Windows Installer
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'diagnostics/**', 'feature/track-modes-audio-ui' ]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +18,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/RYDMDSPTests.cpp -o rydm-dsp-tests
       - name: Run DSP regression tests
         run: ./rydm-dsp-tests
+      - name: Run DSP regression tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer tests/RYDMDSPTests.cpp -o rydm-dsp-tests-sanitized
+          ./rydm-dsp-tests-sanitized
 
   build-windows:
     needs: test-dsp
@@ -56,7 +60,7 @@ jobs:
           if ($matches.Count -eq 0) { throw 'Build completed but no RYDM.vst3 bundle was found.' }
 
           $plugin = $matches | Where-Object { Test-Path (Join-Path $_.FullName 'Contents/x86_64-win/RYDM.vst3') } | Select-Object -First 1
-          if (!$plugin) { throw 'RYDM VST3 bundle is missing Contents/x86_64-win/RYDM.vst3.' }
+          if (!$plugin) { throw 'Build completed but no RYDM.vst3 bundle with the expected Windows binary was found.' }
 
           $stage = Join-Path $PWD 'build/out/RYDM.vst3'
           $pluginPath = [System.IO.Path]::GetFullPath($plugin.FullName)
@@ -70,6 +74,12 @@ jobs:
 
           $binary = Join-Path $stage 'Contents/x86_64-win/RYDM.vst3'
           if (!(Test-Path $binary)) { throw 'Staged VST3 binary is missing.' }
+          $binarySize = (Get-Item $binary).Length
+          if ($binarySize -lt 1500000) {
+            throw "VST3 binary is only $binarySize bytes; expected embedded background/font resources. Check resources/main.rc."
+          }
+          Write-Host "Verified embedded-resource binary size: $binarySize bytes"
+          Get-FileHash $binary -Algorithm SHA256 | Format-List
           Write-Host "Verified VST3 binary: $binary"
 
       - name: Install Inno Setup
@@ -95,5 +105,13 @@ jobs:
         with:
           name: RYDM-Windows-Installer
           path: installer/output/RYDM-Installer-Windows.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload compiled VST3 bundle for binary verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: RYDM-VST3-Bundle
+          path: build/out/RYDM.vst3/
           if-no-files-found: error
           retention-days: 30
