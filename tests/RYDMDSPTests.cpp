@@ -301,8 +301,8 @@ int main()
     double flatBendDown[rydm::TransferCurve::kParameterCount]{};
     for(int i=0;i<rydm::TransferCurve::kParameterCount;++i)
       flatBendUp[i]=flatBendDown[i]=flatNeutral[i];
-    flatBendUp[10]=1.0;
-    flatBendDown[10]=0.0;
+    flatBendUp[11]=1.0;
+    flatBendDown[11]=0.0;
     const double flatMid=0.84;
     const double flatBase=rydm::TransferCurve::Evaluate(flatMid,flatNeutral);
     const double flatUp=rydm::TransferCurve::Evaluate(flatMid,flatBendUp);
