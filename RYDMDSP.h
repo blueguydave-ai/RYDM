@@ -60,7 +60,7 @@ public:
   double Process(double input, double linkedMagnitude, double sampleRate,
                  double sauceDb, int sauceShape, double bounce,
                  int bounceShape, double tail, int tailShape,
-                 double thresholdDb = -36.0)
+                 double thresholdDb = -36.0, double attackMs = 0.12, double releaseMs = 25.0, double sustainDb = 0.0)
   {
     const double sr = std::max(8000.0, sampleRate);
     if (sr != mSampleRate) {
@@ -71,6 +71,8 @@ public:
       mSlowRelease = OnePole(0.120, sr);
       mTailSlew = OnePole(0.008, sr);
       mTailMaskSlew = OnePole(0.0030, sr);
+      mSustainSlew = OnePole(0.0050, sr);
+      mEnvelopeAttackMs = mEnvelopeReleaseMs = -1.0;
       mThresholdWeightAttack = OnePole(0.0015, sr);
       mThresholdWeightRelease = OnePole(0.100, sr);
       static constexpr double attackTimes[3]={0.00010,0.00035,0.00150};
@@ -80,6 +82,10 @@ public:
         mSauceRelease[i]=OnePole(releaseTimes[i],sr);
       }
     }
+    attackMs=Clamp(attackMs,0.1,100.0);
+    releaseMs=Clamp(releaseMs,5.0,2000.0);
+    if(std::abs(attackMs-mEnvelopeAttackMs)>0.001) { mEnvelopeAttackMs=attackMs; mFastAttack=OnePole(attackMs*0.001,sr); }
+    if(std::abs(releaseMs-mEnvelopeReleaseMs)>0.01) { mEnvelopeReleaseMs=releaseMs; mFastRelease=OnePole(releaseMs*0.001,sr); }
     const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
     const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
     mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
@@ -172,6 +178,12 @@ public:
     const double attackGain = std::abs(sauceDb) < 1.0e-9
       ? 1.0 : std::pow(10.0, sauceDb / 20.0);
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
+    // Sustain shapes the body after the leading transient; its transition is
+    // smoothed so changing the ADSR stage does not create a gain discontinuity.
+    const double sustainTarget=1.0-transientMask;
+    mSustainWeight+=mSustainSlew*(sustainTarget-mSustainWeight);
+    const double sustainLinear=std::pow(10.0,Clamp(sustainDb,-24.0,12.0)/20.0);
+    const double sustainGain=1.0+mSustainWeight*(sustainLinear-1.0);
     // A newly detected hit must not inherit attenuation from the previous
     // note's release. The detector mask rises with the transient envelope, so
     // it protects the new onset continuously while the old tail mask slews
@@ -186,7 +198,7 @@ public:
     // retriggers during an active Bounce tail. Apply this shaped gain directly;
     // the detector contour and independently slewed tail mask provide
     // continuity without adding another attack stage.
-    return input*transientGain*releaseGain;
+    return input*transientGain*releaseGain*sustainGain;
   }
 
   double FastEnvelope() const { return mFastEnv; }
@@ -203,7 +215,7 @@ public:
 
   void Reset()
   {
-    mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = 0.0;
+    mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = mSustainWeight = 0.0;
     mLastTransientMask=0.0; mLastTransientGain=mLastReleaseGain=1.0; mLastTransient=false; mTransientCount=0;
     mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
@@ -219,7 +231,8 @@ private:
   double mAttackWeight = 0.0, mSamplesSinceTransient = 1.0e9;
   double mSampleRate = 0.0;
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
-  double mTailSlew = 0.0, mTailMaskSlew = 0.0, mTailMask = 0.0;
+  double mTailSlew = 0.0, mTailMaskSlew = 0.0, mSustainSlew=0.0, mTailMask = 0.0;
+  double mEnvelopeAttackMs=-1.0,mEnvelopeReleaseMs=-1.0,mSustainWeight=0.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
