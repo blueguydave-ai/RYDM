@@ -87,6 +87,7 @@ RYDM::RYDM(const InstanceInfo& info)
     // LayoutUI may run again after an editor recreation. Never retain controls
     // owned by a previous IGraphics instance.
     mReactorControl=nullptr;
+    mDiagnosticsControl=nullptr;
     mIndividualControls.clear();
     mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
@@ -158,6 +159,7 @@ void RYDM::OnIdle()
   for(auto* c:mIndividualControls) if(c) c->SetDirty(false);
   for(auto* c:mFullTrackControls) if(c) c->SetDirty(false);
   if(mReactorControl) mReactorControl->SetDirty(false);
+  if(mDiagnosticsControl) mDiagnosticsControl->SetDirty(false);
 #endif
 }
 
