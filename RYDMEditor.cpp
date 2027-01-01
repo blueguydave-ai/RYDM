@@ -155,7 +155,7 @@ private:
       mStats->masterDetectorDb.load(std::memory_order_relaxed),mStats->masterCurveInputDb.load(std::memory_order_relaxed),
       mStats->masterCurveOutputDb.load(std::memory_order_relaxed),mStats->masterRequestedGainDb.load(std::memory_order_relaxed),
       mStats->masterAppliedGainDb.load(std::memory_order_relaxed));
-    std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
+    const int individualLine=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
       "\r\nINDIVIDUAL MODE CONTROL INPUTS: Sauce %.2f dB (shape %.0f) | Bounce %.2f%% (shape %.0f) | Tail %.2f%% (shape %.0f) | Threshold %.2f dB\r\n",
       mStats->individualControlInputs[0].load(std::memory_order_relaxed),
       mStats->individualControlInputs[1].load(std::memory_order_relaxed),
@@ -164,6 +164,7 @@ private:
       mStats->individualControlInputs[4].load(std::memory_order_relaxed),
       mStats->individualControlInputs[5].load(std::memory_order_relaxed),
       mStats->individualControlInputs[6].load(std::memory_order_relaxed));
+    if(individualLine>0) used+=std::min(individualLine,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
     for(int b=0;b<3 && used>0 && static_cast<size_t>(used)<sizeof(log);++b) {
       const char* name=b==0?"LOW":(b==1?"MID":"HIGH");
       const int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
