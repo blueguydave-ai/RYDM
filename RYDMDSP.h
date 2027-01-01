@@ -560,43 +560,30 @@ private:
 using RYDMTailCurve = rydm::TailCurve;
 using RYDMThreeBandSplitter = rydm::ThreeBandSplitter;
 
-class RYDMChilliOversampler
+// Memoryless soft saturation. The previous "oversampler" linearly interpolated
+// four phases and averaged them, which acted as a low-pass blend (up to 12 dB
+// loss at Nyquist) and softened transients. Keep this stage sample-aligned and
+// leave transient shape to the user's Sauce/Bounce/curve controls.
+class RYDMChilliSaturator
 {
 public:
-  static constexpr int kLatencySamples = 8;
+  static constexpr int kLatencySamples = 0;
   void ProcessFrame(const double* wetIn, int channels,
-                   double drive, bool enabled, double* wetOut)
+                    double drive, bool enabled, double* wetOut)
   {
-    // The nonlinear normalization is unnecessary when saturation is bypassed.
-    // A bounded rational soft clip keeps the small-signal slope at unity
-    // while rounding peaks. The old tanh normalization boosted quiet material
-    // and the later drive-only normalization attenuated peaks excessively.
     const double amount=enabled?rydm::Clamp((drive-1.0)/9.0,0.0,1.0):0.0;
-    for (int c=0;c<channels;++c) {
-      wetOut[c]=mWet[c][mPos];
-      if (!enabled) {
-        mWet[c][mPos]=wetIn[c];
-        mPrevious[c]=wetIn[c];
-      } else {
-        const double previous=mPrevious[c];
-        double sum=0.0;
-        for(int phase=1;phase<=4;++phase) {
-          const double t=static_cast<double>(phase)/4.0;
-          const double interpolated=previous+(wetIn[c]-previous)*t;
-          const double shaped=interpolated/std::sqrt(1.0+8.0*amount*interpolated*interpolated);
-          sum+=shaped;
-        }
-        mPrevious[c]=wetIn[c];
-        mWet[c][mPos]=sum*0.25;
-      }
+    for(int c=0;c<channels;++c) {
+      const double x=std::isfinite(wetIn[c])?wetIn[c]:0.0;
+      wetOut[c]=amount>0.0
+        ? x/std::sqrt(1.0+8.0*amount*x*x)
+        : x;
     }
-    mPos=(mPos+1)%kLatencySamples;
   }
-private:
-  std::array<std::array<double,kLatencySamples>,2> mWet{};
-  std::array<double,2> mPrevious{};
-  int mPos=0;
 };
+
+// Source compatibility for any downstream test or integration using the old
+// internal type name. This stage no longer performs sample-rate conversion.
+using RYDMChilliOversampler = RYDMChilliSaturator;
 
 class RYDMLookaheadLimiter
 {
