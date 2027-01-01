@@ -412,26 +412,52 @@ private:
   bool mGateActive=false,mGateRecovering=false;
 };
 
-// Four-pole complementary splits. Each low-pass is four cascaded one-pole
-// sections; the residual is computed as input minus low-pass, so the three
-// bands always sum back to the original sample while crossover leakage is
-// much steeper than the previous first-order split.
+// Linkwitz-Riley 4th-order complementary crossovers. The low/high outputs
+// of each split are phase-aligned and sum to an all-pass response, keeping
+// the overall magnitude flat while sharply isolating the three bands.
 class ThreeBandSplitter
 {
-  struct LowPass4
+  struct Biquad
   {
-    double state[4]{};
-    double coefficient=0.0;
-    double Process(double input)
+    double b0=1.0,b1=0.0,b2=0.0,a1=0.0,a2=0.0;
+    double x1=0.0,x2=0.0,y1=0.0,y2=0.0;
+    void Set(double nb0,double nb1,double nb2,double na1,double na2)
+    { b0=nb0;b1=nb1;b2=nb2;a1=na1;a2=na2; }
+    double Process(double x)
     {
-      for(int i=0;i<4;++i) {
-        state[i]+=coefficient*(input-state[i]);
-        input=state[i];
-      }
-      return input;
+      const double y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;
+      x2=x1;x1=x;y2=y1;y1=y;
+      return std::isfinite(y)?y:0.0;
     }
-    void SetCoefficient(double value) { coefficient=value; }
-    void Reset() { for(double& v:state) v=0.0; }
+    void Reset() { x1=x2=y1=y2=0.0; }
+  };
+
+  struct BiquadPair
+  {
+    Biquad first,second;
+    void Set(double sr,double fc,bool highpass)
+    {
+      const double w=2.0*3.14159265358979323846*fc/sr;
+      const double cosine=std::cos(w),sine=std::sin(w);
+      const double alpha=sine/(2.0*0.7071067811865476);
+      const double a0=1.0+alpha;
+      double b0,b1,b2;
+      if(highpass) {
+        b0=(1.0+cosine)*0.5/a0;
+        b1=-(1.0+cosine)/a0;
+        b2=b0;
+      } else {
+        b0=(1.0-cosine)*0.5/a0;
+        b1=(1.0-cosine)/a0;
+        b2=b0;
+      }
+      const double a1=-2.0*cosine/a0;
+      const double a2=(1.0-alpha)/a0;
+      first.Set(b0,b1,b2,a1,a2);
+      second.Set(b0,b1,b2,a1,a2);
+    }
+    double Process(double x) { return second.Process(first.Process(x)); }
+    void Reset() { first.Reset();second.Reset(); }
   };
 
 public:
@@ -442,11 +468,11 @@ public:
     const double highHz=Clamp(midHighHz,lowHz*1.35,sr*0.45);
     if(sr==mSampleRate && std::abs(lowHz-mLowMidHz)<0.05 &&
        std::abs(highHz-mMidHighHz)<0.05) return;
-    mSampleRate=sr;
-    mLowMidHz=lowHz;
-    mMidHighHz=highHz;
-    mLowPass.SetCoefficient(CoefficientForCutoff(lowHz,sr));
-    mMidPass.SetCoefficient(CoefficientForCutoff(highHz,sr));
+    mSampleRate=sr;mLowMidHz=lowHz;mMidHighHz=highHz;
+    mLowPass.Set(sr,lowHz,false);
+    mLowReject.Set(sr,lowHz,true);
+    mMidPass.Set(sr,highHz,false);
+    mHighPass.Set(sr,highHz,true);
   }
 
   void Process(double input,double sampleRate,double& low,double& mid,double& high)
@@ -459,29 +485,18 @@ public:
   void Process(double input,double& low,double& mid,double& high)
   {
     low=mLowPass.Process(input);
-    const double aboveLow=input-low;
+    const double aboveLow=mLowReject.Process(input);
     mid=mMidPass.Process(aboveLow);
-    high=aboveLow-mid;
+    high=mHighPass.Process(aboveLow);
   }
 
   void Reset()
   {
-    mLowPass.Reset();
-    mMidPass.Reset();
+    mLowPass.Reset();mLowReject.Reset();mMidPass.Reset();mHighPass.Reset();
   }
 
 private:
-  static double CoefficientForCutoff(double frequency,double sampleRate)
-  {
-    // Choose the one-pole coefficient so four identical sections are -3 dB
-    // at the requested crossover frequency.
-    const double w=2.0*3.14159265358979323846*frequency/sampleRate;
-    const double t=std::pow(2.0,0.25)-1.0;
-    const double k=2.0*(1.0-std::cos(w))/t;
-    return Clamp(0.5*(std::sqrt(k*k+4.0*k)-k),0.000001,0.999999);
-  }
-
-  LowPass4 mLowPass,mMidPass;
+  BiquadPair mLowPass,mLowReject,mMidPass,mHighPass;
   double mSampleRate=0.0,mLowMidHz=250.0,mMidHighHz=4000.0;
 };
 } // namespace rydm
