@@ -4,7 +4,27 @@
 #include "RYDMReactor.h"
 #include <array>
 #include <atomic>
+#include <cstdint>
+#include <chrono>
 #include <vector>
+
+struct RYDMDiagnostics
+{
+  std::atomic<float> cpuPercent {0.0f};
+  std::atomic<float> cpuPeakPercent {0.0f};
+  std::atomic<float> privateMB {0.0f};
+  std::atomic<float> workingSetMB {0.0f};
+  std::atomic<float> sampleRate {0.0f};
+  std::atomic<float> inputPeakDb {-96.0f};
+  std::atomic<float> outputPeakDb {-96.0f};
+  std::atomic<unsigned> blockFrames {0};
+  std::atomic<unsigned> inputChannels {0};
+  std::atomic<unsigned> outputChannels {0};
+  std::atomic<unsigned> mode {0};
+  std::atomic<uint64_t> audioBlocks {0};
+  std::atomic<uint64_t> nonFiniteSamples {0};
+  std::atomic<uint64_t> overCeilingSamples {0};
+};
 
 enum EParams
 {
@@ -74,6 +94,8 @@ private:
   std::array<std::atomic<float>,5> mCurvePeakDb {};
   // Actual post-limiter output peak shared by every envelope view.
   std::atomic<float> mOutputPeakDb {-96.0f};
+  RYDMDiagnostics mDiagnostics;
+  std::chrono::steady_clock::time_point mLastMemorySample{};
   std::atomic<unsigned> mWaveWrite {0};
   unsigned mWaveDecimator = 0;
   RYDMReactor* mReactorControl = nullptr;
