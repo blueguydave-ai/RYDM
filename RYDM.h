@@ -136,6 +136,7 @@ private:
   std::chrono::steady_clock::time_point mLastMemorySample{};
   std::atomic<unsigned> mWaveWrite {0};
   unsigned mWaveDecimator = 0;
+  unsigned mProfileDecimator = 0;
   RYDMReactor* mReactorControl = nullptr;
   std::vector<IControl*> mIndividualControls;
   std::vector<IControl*> mFullTrackControls;
