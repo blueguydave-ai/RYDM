@@ -398,6 +398,9 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   mDiagnostics.sauceSettingDb.store(static_cast<float>(mSmooth[kSauce]),std::memory_order_relaxed);
   mDiagnostics.bounceSetting.store(static_cast<float>(mSmooth[kBounce]),std::memory_order_relaxed);
   mDiagnostics.tailSetting.store(static_cast<float>(mSmooth[kTail]),std::memory_order_relaxed);
+  const int individualInputParams[7]={kSauce,kSauceShape,kBounce,kBounceShape,kTail,kTailShape,kThreshold};
+  for(int v=0;v<7;++v) mDiagnostics.individualControlInputs[v].store(
+    static_cast<float>(mSmooth[individualInputParams[v]]),std::memory_order_relaxed);
   const int thresholdInputParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
   for(int b=0;b<3;++b) {
     const int p=bandStarts[b];
