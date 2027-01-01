@@ -51,7 +51,8 @@ struct RYDMDiagnostics
   std::atomic<uint64_t> overBudgetBlocks {};
   // [band][Sauce, Sauce shape, Bounce, Bounce shape, Tail, Tail shape, threshold]
   std::atomic<float> individualControlInputs[7] {};
-  std::atomic<float> bandControlInputs[3][7] {};
+  // [Sauce, shape, Bounce, shape, Tail, shape, threshold, Attack ms, Release ms, Sustain dB]
+  std::atomic<float> bandControlInputs[3][10] {};
   // [curve bank][P1x,P1y,P2x,P2y,P3x,P3y,bend1..4,P4x,P4y,P5x,P5y,type1..4]
   std::atomic<float> curveControlInputs[5][18] {};
 };
@@ -95,6 +96,10 @@ enum EParams
 #undef RYDM_CURVE_TYPE_PARAM_BLOCK
   // Log-frequency crossover positions shared by adjacent band ranges.
   kLowMidCrossover, kMidHighCrossover,
+  // Appended per-band envelope controls; existing parameter IDs remain stable.
+  kLowAttack, kLowRelease, kLowSustain,
+  kMidAttack, kMidRelease, kMidSustain,
+  kHighAttack, kHighRelease, kHighSustain,
   kNumParams
 };
 
