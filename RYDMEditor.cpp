@@ -270,7 +270,7 @@ private:
     if(mPresetLogProvider) {
       const std::string captures=mPresetLogProvider();
       result += "\r\n\r\nSAVED PRESET CAPTURES\r\n=====================\r\n";
-      result += captures.empty() ? "No saved preset captures yet.\\r\\n" : captures;
+      result += captures.empty() ? "No saved preset captures yet.\r\n" : captures;
     }
     return result;
   }
