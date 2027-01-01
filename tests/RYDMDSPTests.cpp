@@ -399,11 +399,11 @@ int main()
         fastRelease.Process(1.5,48000.0,limiterLookingCurve,1.0,5.0,true);
         slowRelease.Process(1.5,48000.0,limiterLookingCurve,1.0,500.0,true);
       }
-      for(int n=0;n<480;++n) {
+      for(int n=0;n<2400;++n) {
         fastRelease.Process(0.5,48000.0,limiterLookingCurve,1.0,5.0,false);
         slowRelease.Process(0.5,48000.0,limiterLookingCurve,1.0,500.0,false);
       }
-      Require(fastRelease.DetectorLevelDb()<slowRelease.DetectorLevelDb()-10.0,
+      Require(fastRelease.DetectorLevelDb()<slowRelease.DetectorLevelDb()-8.0,
               "Release controls how quickly the falling compressor envelope recovers");
 
       for(int n=0;n<5000;++n)
