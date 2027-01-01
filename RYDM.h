@@ -40,6 +40,10 @@ struct RYDMDiagnostics
   std::atomic<float> masterRequestedGainDb {}, masterAppliedGainDb {};
   std::atomic<float> lowMidCrossoverHz {250.f}, midHighCrossoverHz {4000.f}, saturationPercent {};
   std::atomic<float> sauceSettingDb {}, bounceSetting {}, tailSetting {};
+  // [band][Sauce, Sauce shape, Bounce, Bounce shape, Tail, Tail shape, threshold]
+  std::atomic<float> bandControlInputs[3][7] {};
+  // [curve bank][P1x,P1y,P2x,P2y,P3x,P3y,bend1..4,P4x,P4y,P5x,P5y,type1..4]
+  std::atomic<float> curveControlInputs[5][18] {};
 };
 
 enum EParams
