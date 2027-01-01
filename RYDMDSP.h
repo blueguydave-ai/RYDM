@@ -184,6 +184,8 @@ public:
     mSustainWeight+=mSustainSlew*(sustainTarget-mSustainWeight);
     const double sustainLinear=std::pow(10.0,Clamp(sustainDb,-24.0,12.0)/20.0);
     const double sustainGain=1.0+mSustainWeight*(sustainLinear-1.0);
+    mLastSustainGain=sustainGain;
+    mLastSustainWeight=mSustainWeight;
     // A newly detected hit must not inherit attenuation from the previous
     // note's release. The detector mask rises with the transient envelope, so
     // it protects the new onset continuously while the old tail mask slews
@@ -209,6 +211,8 @@ public:
   double SauceGain() const { return mLastTransientGain; }
   double TailGain() const { return mLastReleaseGain; }
   double TailMask() const { return mTailMask; }
+  double SustainGain() const { return mLastSustainGain; }
+  double SustainWeight() const { return mLastSustainWeight; }
   double TailAgeSamples() const { return mTailAge; }
   bool TailActive() const { return mTailActive; }
   uint64_t TransientCount() const { return mTransientCount; }
@@ -216,6 +220,7 @@ public:
   void Reset()
   {
     mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = mSustainWeight = 0.0;
+    mLastSustainGain=1.0; mLastSustainWeight=0.0;
     mLastTransientMask=0.0; mLastTransientGain=mLastReleaseGain=1.0; mLastTransient=false; mTransientCount=0;
     mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
@@ -233,6 +238,7 @@ private:
   double mFastAttack = 0.0, mFastRelease = 0.0, mSlowAttack = 0.0, mSlowRelease = 0.0;
   double mTailSlew = 0.0, mTailMaskSlew = 0.0, mSustainSlew=0.0, mTailMask = 0.0;
   double mEnvelopeAttackMs=-1.0,mEnvelopeReleaseMs=-1.0,mSustainWeight=0.0;
+  double mLastSustainGain=1.0,mLastSustainWeight=0.0;
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
