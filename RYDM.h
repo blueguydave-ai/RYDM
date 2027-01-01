@@ -24,6 +24,22 @@ struct RYDMDiagnostics
   std::atomic<uint64_t> audioBlocks {0};
   std::atomic<uint64_t> nonFiniteSamples {0};
   std::atomic<uint64_t> overCeilingSamples {0};
+  std::atomic<float> bandInputPeak[3] {}, bandOutputPeak[3] {};
+  std::atomic<float> bandFastEnv[3] {}, bandSlowEnv[3] {}, bandDetectedPeak[3] {};
+  std::atomic<float> bandTransientMask[3] {}, bandThresholdWeight[3] {};
+  std::atomic<float> bandSauceGain[3] {1.f,1.f,1.f}, bandReleaseGain[3] {1.f,1.f,1.f};
+  std::atomic<float> bandTailMask[3] {}, bandTailAgeMs[3] {};
+  std::atomic<float> bandCurveDetectorDb[3] {-96.f,-96.f,-96.f};
+  std::atomic<float> bandCurveInputDb[3] {-96.f,-96.f,-96.f}, bandCurveOutputDb[3] {-96.f,-96.f,-96.f};
+  std::atomic<float> bandCurveRequestedGainDb[3] {}, bandCurveAppliedGainDb[3] {};
+  std::atomic<uint64_t> bandTransientCount[3] {};
+  std::atomic<unsigned> bandTailActive[3] {}, bandGateActive[3] {};
+  std::atomic<float> individualDetectorDb {-96.f}, individualCurveInputDb {-96.f}, individualCurveOutputDb {-96.f};
+  std::atomic<float> individualRequestedGainDb {}, individualAppliedGainDb {};
+  std::atomic<float> masterDetectorDb {-96.f}, masterCurveInputDb {-96.f}, masterCurveOutputDb {-96.f};
+  std::atomic<float> masterRequestedGainDb {}, masterAppliedGainDb {};
+  std::atomic<float> lowMidCrossoverHz {250.f}, midHighCrossoverHz {4000.f}, saturationPercent {};
+  std::atomic<float> sauceSettingDb {}, bounceSetting {}, tailSetting {};
 };
 
 enum EParams
