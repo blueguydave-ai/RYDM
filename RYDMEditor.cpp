@@ -159,6 +159,7 @@ private:
       "\r\nSIGNAL PATH PEAK PROBES (block peak measurements)\r\n"
       "Saturation input peak: %.2f dBFS | Saturation output peak: %.2f dBFS\r\n"
       "Pre-limiter peak: %.2f dBFS | Post-limiter peak: %.2f dBFS\r\n"
+      "Limiter minimum gain: %.4f | Maximum gain reduction: %.2f dB\r\n"
       "Input-to-output block peak delta: %.2f dB (not a sample-aligned gain measurement)\r\n"
       "Callback duration: %.2f us | Longest callback: %.2f us | Over-budget callbacks: %llu\r\n"
       "Peak-load context: %u frames @ %.0f Hz\r\n",
@@ -166,6 +167,8 @@ private:
       mStats->saturationOutputPeakDb.load(std::memory_order_relaxed),
       mStats->preLimiterPeakDb.load(std::memory_order_relaxed),
       mStats->postLimiterPeakDb.load(std::memory_order_relaxed),
+      mStats->limiterMinGain.load(std::memory_order_relaxed),
+      mStats->limiterGainReductionDb.load(std::memory_order_relaxed),
       mStats->blockPeakDeltaDb.load(std::memory_order_relaxed),
       mStats->callbackDurationUs.load(std::memory_order_relaxed),
       mStats->callbackPeakDurationUs.load(std::memory_order_relaxed),
