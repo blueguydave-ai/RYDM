@@ -605,6 +605,7 @@ public:
     for(int c=0;c<channels;++c) output[c]=mBuffer[c][oldest]*mGain;
     mWrite=oldest;
   }
+  double Gain() const { return mGain; }
 private:
   std::array<std::array<double,kWindow>,2> mBuffer{};
   int mWrite=0;
