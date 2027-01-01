@@ -278,6 +278,104 @@ private:
   bool mTargetOpen=false;
 };
 
+class BandRangeControl final : public IControl
+{
+public:
+  explicit BandRangeControl(const IRECT& bounds,int band)
+  : IControl(bounds,{kLowMidCrossover,kMidHighCrossover}),mBand(band)
+  {
+    SetTooltip("Drag either bracket handle to resize the frequency range. Drag the middle of the MID bracket to shift its range. Adjacent band boundaries stay linked.");
+  }
+
+  void Draw(IGraphics& g) override
+  {
+    const double low=Clamp01(GetValue(0));
+    const double high=Clamp01(GetValue(1));
+    const double left=mBand==0?0.0:low;
+    const double right=mBand==2?1.0:high;
+    const float trackL=mRECT.L+8.f,trackR=mRECT.R-8.f;
+    const float trackY=mRECT.T+29.f;
+    const float width=std::max(1.f,trackR-trackL);
+    const float xL=trackL+static_cast<float>(left)*width;
+    const float xR=trackL+static_cast<float>(right)*width;
+    static const char* labels[3]={"LOW  /  20 Hz TO CROSSOVER","MID  /  BAND WIDTH","HIGH  /  CROSSOVER TO 20 kHz"};
+    g.DrawText(IText(8.f,kMuted,"Roboto-Regular"),labels[mBand],
+      IRECT(mRECT.L+2.f,mRECT.T+1.f,mRECT.R-2.f,mRECT.T+15.f));
+    g.DrawLine(IColor(90,175,178,181),trackL,trackY,trackR,trackY,nullptr,4.f);
+    g.DrawLine(IColor(255,190,82,43),xL,trackY,xR,trackY,nullptr,4.f);
+    g.FillCircle(IColor(255,220,218,211),xL,trackY,5.2f);
+    g.FillCircle(IColor(255,220,218,211),xR,trackY,5.2f);
+    g.DrawCircle(kOrange,xL,trackY,5.2f,nullptr,1.2f);
+    g.DrawCircle(kOrange,xR,trackY,5.2f,nullptr,1.2f);
+    char rangeText[72];
+    std::snprintf(rangeText,sizeof(rangeText),"%s  —  %s",
+      FrequencyLabel(left).c_str(),FrequencyLabel(right).c_str());
+    g.DrawText(IText(7.5f,kText,"Roboto-Regular",EAlign::Center),rangeText,
+      IRECT(mRECT.L+2.f,mRECT.T+36.f,mRECT.R-2.f,mRECT.B));
+  }
+
+  void OnMouseDown(float x,float,const IMouseMod&) override
+  {
+    const double low=Clamp01(GetValue(0));
+    const double high=Clamp01(GetValue(1));
+    const float trackL=mRECT.L+8.f,trackR=mRECT.R-8.f;
+    const float width=std::max(1.f,trackR-trackL);
+    const float xL=trackL+static_cast<float>(mBand==0?0.0:low)*width;
+    const float xR=trackL+static_cast<float>(mBand==2?1.0:high)*width;
+    mStartX=x;
+    mStartLow=low;
+    mStartHigh=high;
+    mDragMode=0;
+    if(mBand==0) mDragMode=2;
+    else if(mBand==2) mDragMode=1;
+    else {
+      const double dl=std::abs(x-xL),dr=std::abs(x-xR);
+      if(dl<11.0 || dr<11.0) mDragMode=dl<=dr?1:2;
+      else if(x>xL && x<xR) mDragMode=3;
+      else mDragMode=dl<=dr?1:2;
+    }
+  }
+
+  void OnMouseDrag(float x,float,float,float,const IMouseMod&) override
+  {
+    if(mDragMode==0) return;
+    const double width=std::max(1.f,mRECT.R-mRECT.L-16.f);
+    const double delta=(x-mStartX)/width;
+    constexpr double minGap=0.035;
+    if(mBand==0) {
+      const double right=Clamp01(mStartHigh+delta);
+      SetValueFromUserInput(std::max(minGap,right),1);
+    } else if(mBand==2) {
+      const double left=Clamp01(mStartLow+delta);
+      SetValueFromUserInput(std::min(1.0-minGap,left),0);
+    } else if(mDragMode==1) {
+      SetValueFromUserInput(Clamp01(std::min(mStartHigh-minGap,mStartLow+delta)),0);
+    } else if(mDragMode==2) {
+      SetValueFromUserInput(Clamp01(std::max(mStartLow+minGap,mStartHigh+delta)),1);
+    } else {
+      const double shift=std::max(-mStartLow,std::min(1.0-mStartHigh,delta));
+      SetValueFromUserInput(mStartLow+shift,0);
+      SetValueFromUserInput(mStartHigh+shift,1);
+    }
+  }
+
+  void OnMouseUp(float,float,const IMouseMod&) override { mDragMode=0; }
+
+private:
+  static double Clamp01(double value) { return std::max(0.0,std::min(1.0,value)); }
+  static std::string FrequencyLabel(double position)
+  {
+    const double hz=20.0*std::pow(1000.0,Clamp01(position));
+    char text[24];
+    if(hz>=1000.0) std::snprintf(text,sizeof(text),"%.2f kHz",hz/1000.0);
+    else std::snprintf(text,sizeof(text),"%.0f Hz",hz);
+    return std::string(text);
+  }
+  int mBand=0,mDragMode=0; // 1=left edge, 2=right edge, 3=shift range
+  float mStartX=0.f;
+  double mStartLow=0.0,mStartHigh=1.0;
+};
+
 class TransferCurveControl final : public IControl
 {
   static int PointParameterIndex(int slot)
@@ -756,6 +854,9 @@ void AttachEditor(IGraphics& g,
 
   for(int band=0;band<3;++band) {
     const float x=28.f+band*202.f;
+    auto* rangeControl=new BandRangeControl(IRECT(x+4.f,380.f,x+180.f,438.f),band);
+    g.AttachControl(rangeControl);
+    fullTrackControls.push_back(rangeControl);
     auto* title=new ITextControl(IRECT(x,540,x+184.f,562),names[band],
                                  IText(14.f,kText,"Roboto-Regular"));
     g.AttachControl(title);
