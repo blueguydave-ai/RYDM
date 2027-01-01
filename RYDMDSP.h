@@ -259,9 +259,9 @@ private:
   uint64_t mTransientCount=0;
 };
 
-// Editable input/output transfer envelope. Its companded amplitude axes
-// span exact silence (-infinity dB) through +9 dB. The initial anchors are
-// (-infinity,-infinity), (0,0), and (+9,0); all three remain movable.
+// Editable compressor input/output transfer. Its companded amplitude axes
+// span exact silence (-infinity dB) through +9 dB. P2 is the threshold anchor;
+// the effective transfer is unity below it and finite-ratio compression above.
 // Two additional anchors and four segment bends are supported.
 class TransferCurve
 {
@@ -436,9 +436,9 @@ public:
   }
 };
 
-// Stereo-linked peak-envelope compressor. The detector follows the signal
-// once; a short gain smoother only removes zipper/click artefacts. The same
-// mapping is used by the editor and DSP, so the displayed transfer is truthful.
+// Stereo-linked, transient-first compressor. Its peak detector captures rises
+// instantly and decays only; the transfer curve shapes gain reduction on the
+// falling envelope. The editor renders this same effective compressor curve.
 class DynamicTransferCurve
 {
 public:
@@ -455,6 +455,7 @@ public:
       mGainRelease=OnePole(0.0600,sr);
       mGateClose=OnePole(0.0400,sr);
       mGateOpen=OnePole(0.0010,sr);
+      mAttackMs=mReleaseMs=-1.0; // Rebuild user-time coefficients at the new sample rate.
     }
 
     const double magnitude=std::isfinite(linkedMagnitude)
