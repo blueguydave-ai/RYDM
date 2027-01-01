@@ -246,6 +246,35 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     readCurveControls(bank,controls);
     rydm::TransferCurve::PackControlValues(controls,values);
   };
+
+  // The IIR crossover bank is magnitude-complementary but has a spread
+  // impulse response. Keep the original waveform untouched whenever every
+  // active band stage is mathematically neutral; still run the splitters and
+  // detectors below so their state is warm if the user enables processing.
+  const bool fullTrackMode=mSmooth[kMode]>=0.5;
+  bool bypassNeutralBandPath=true;
+  if(!fullTrackMode) {
+    bypassNeutralBandPath=
+      std::abs(mSmooth[kSauce])<1.0e-9 &&
+      std::abs(mSmooth[kBounce])<1.0e-9 &&
+      std::abs(mSmooth[kTail])<1.0e-9;
+  } else {
+    const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+    for(int b=0;b<3 && bypassNeutralBandPath;++b) {
+      const int p=bandStarts[b];
+      if(std::abs(mSmooth[p])>1.0e-9 ||
+         std::abs(mSmooth[p+2])>1.0e-9 ||
+         std::abs(mSmooth[p+4])>1.0e-9 ||
+         std::abs(mSmooth[sustainParams[b]])>1.0e-9) {
+        bypassNeutralBandPath=false;
+        break;
+      }
+      double curveParams[rydm::TransferCurve::kParameterCount]{};
+      readCurve(2+b,curveParams);
+      if(!rydm::TransferCurve::IsIdentity(curveParams))
+        bypassNeutralBandPath=false;
+    }
+  }
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
   double bandPostEnvelopePeak[3]={},bandEnvelopeGainLast[3]={1.0,1.0,1.0};
@@ -367,7 +396,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double low=(c==0?bandL[0]:bandR[0])*gains[0];
       const double mid=(c==0?bandL[1]:bandR[1])*gains[1];
       const double high=(c==0?bandL[2]:bandR[2])*gains[2];
-      wet[c]=low+mid+high;
+      wet[c]=bypassNeutralBandPath?dry[c]:(low+mid+high);
     }
     // The master curve follows the summed, saturated signal. In Individual
     // mode it shapes the selected-frequency result; in Full Track mode it is
