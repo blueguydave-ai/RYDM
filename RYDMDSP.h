@@ -385,25 +385,31 @@ public:
     // Compressor gain reduction is fast and recovery is slower. A gate uses
     // the opposite timing: close gradually to avoid clicks, then open quickly
     // when the signal returns. Detector release prevents rapid threshold chatter.
-    double gainCoeff= requestedGainDb<mGainDb ? mGainAttack : mGainRelease;
-    if(gateActive && requestedGainDb<mGainDb)
-      gainCoeff=mGateClose;
-    else if(mGateActive && !gateActive && requestedGainDb>mGainDb)
+    double gainCoeff=requestedGainDb<mGainDb ? mGainAttack : mGainRelease;
+    if(gateActive) {
+      // Remember the gate transition until the gain has actually recovered.
+      // Applying the fast-open coefficient for only one sample leaves the
+      // processor stuck recovering at the much slower compressor release rate.
+      mGateRecovering=true;
+      if(requestedGainDb<mGainDb) gainCoeff=mGateClose;
+    } else if(mGateRecovering && requestedGainDb>mGainDb) {
       gainCoeff=mGateOpen;
+    }
     mGateActive=gateActive;
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     if(!std::isfinite(mGainDb)) mGainDb=0.0;
+    if(!gateActive && mGainDb>-0.01) mGateRecovering=false;
     if(mGateActive && mGainDb<=-120.0) return 0.0;
     return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
   }
 
-  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; }
+  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; mGateRecovering=false; }
 
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorAttack=0.0,mDetectorRelease=0.0;
   double mGainAttack=0.0,mGainRelease=0.0,mGateClose=0.0,mGateOpen=0.0;
-  bool mGateActive=false;
+  bool mGateActive=false,mGateRecovering=false;
 };
 
 // Complementary crossover: low + mid + high reconstructs the input exactly.
