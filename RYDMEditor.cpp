@@ -98,8 +98,10 @@ public:
   {
     const IRECT copy(mRECT.R-270.f,mRECT.B-55.f,mRECT.R-145.f,mRECT.B-20.f);
     const IRECT close(mRECT.R-130.f,mRECT.B-55.f,mRECT.R-22.f,mRECT.B-20.f);
-    if(copy.Contains(x,y)) CopyLog();
-    else if(close.Contains(x,y)) { Hide(true); SetDirty(false); }
+    const bool hitCopy=x>=copy.L&&x<=copy.R&&y>=copy.T&&y<=copy.B;
+    const bool hitClose=x>=close.L&&x<=close.R&&y>=close.T&&y<=close.B;
+    if(hitCopy) CopyLog();
+    else if(hitClose) { Hide(true); SetDirty(false); }
   }
 
 private:
