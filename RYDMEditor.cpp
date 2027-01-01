@@ -110,7 +110,7 @@ private:
   std::string BuildLog() const
   {
     if(!mStats) return "RYDM diagnostics unavailable.\r\n";
-    char log[16384];
+    char log[32768];
     int used=std::snprintf(log,sizeof(log),
       "RYDM ENVELOPE SHAPER / RUNTIME DIAGNOSTICS\r\n"
       "==========================================\r\n"
@@ -155,6 +155,21 @@ private:
       mStats->masterDetectorDb.load(std::memory_order_relaxed),mStats->masterCurveInputDb.load(std::memory_order_relaxed),
       mStats->masterCurveOutputDb.load(std::memory_order_relaxed),mStats->masterRequestedGainDb.load(std::memory_order_relaxed),
       mStats->masterAppliedGainDb.load(std::memory_order_relaxed));
+    const int signalPathLine=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
+      "\r\nSIGNAL PATH PEAK PROBES (block peak measurements)\r\n"
+      "Saturation input peak: %.2f dBFS | Saturation output peak: %.2f dBFS\r\n"
+      "Pre-limiter peak: %.2f dBFS | Post-limiter peak: %.2f dBFS\r\n"
+      "Input-to-output block peak delta: %.2f dB (not a sample-aligned gain measurement)\r\n"
+      "Callback duration: %.2f us | Longest callback: %.2f us | Over-budget callbacks: %llu\r\n",
+      mStats->saturationInputPeakDb.load(std::memory_order_relaxed),
+      mStats->saturationOutputPeakDb.load(std::memory_order_relaxed),
+      mStats->preLimiterPeakDb.load(std::memory_order_relaxed),
+      mStats->postLimiterPeakDb.load(std::memory_order_relaxed),
+      mStats->blockPeakDeltaDb.load(std::memory_order_relaxed),
+      mStats->callbackDurationUs.load(std::memory_order_relaxed),
+      mStats->callbackPeakDurationUs.load(std::memory_order_relaxed),
+      static_cast<unsigned long long>(mStats->overBudgetBlocks.load(std::memory_order_relaxed)));
+    if(signalPathLine>0) used+=std::min(signalPathLine,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
     const int individualLine=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
       "\r\nINDIVIDUAL MODE CONTROL INPUTS: Sauce %.2f dB (shape %.0f) | Bounce %.2f%% (shape %.0f) | Tail %.2f%% (shape %.0f) | Threshold %.2f dB\r\n",
       mStats->individualControlInputs[0].load(std::memory_order_relaxed),
@@ -169,7 +184,8 @@ private:
       const char* name=b==0?"LOW":(b==1?"MID":"HIGH");
       const int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
         "\r\n%s BAND ENVELOPE SHAPER\r\n"
-        "Input peak: %.6f (%.2f dBFS) | Post-shaper peak: %.6f\r\n"
+        "Input peak: %.6f (%.2f dBFS) | Post-envelope peak: %.6f | Post-curve peak: %.6f\r\n"
+        "Envelope gain: %.6f | Curve gain: %.6f | Combined band gain: %.6f\r\n"
         "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\r\n"
         "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\r\n"
         "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\r\n"
@@ -177,7 +193,11 @@ private:
         "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\r\n",
         name,mStats->bandInputPeak[b].load(std::memory_order_relaxed),
         20.0f*std::log10(std::max(mStats->bandInputPeak[b].load(std::memory_order_relaxed),1.0e-9f)),
+        mStats->bandPostEnvelopePeak[b].load(std::memory_order_relaxed),
         mStats->bandOutputPeak[b].load(std::memory_order_relaxed),
+        mStats->bandEnvelopeGain[b].load(std::memory_order_relaxed),
+        mStats->bandCurveGain[b].load(std::memory_order_relaxed),
+        mStats->bandCombinedGain[b].load(std::memory_order_relaxed),
         mStats->bandFastEnv[b].load(std::memory_order_relaxed),mStats->bandSlowEnv[b].load(std::memory_order_relaxed),
         mStats->bandDetectedPeak[b].load(std::memory_order_relaxed),mStats->bandTransientMask[b].load(std::memory_order_relaxed),
         mStats->bandThresholdWeight[b].load(std::memory_order_relaxed),
@@ -191,13 +211,18 @@ private:
       if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
     }
     static const char* curveNames[5]={"INDIVIDUAL","MASTER","LOW","MID","HIGH"};
+    static const char* curveParamNames[18]={
+      "P1 input","P1 output","P2 input","P2 output","P3 input","P3 output",
+      "Bend 1","Bend 2","Bend 3","Bend 4",
+      "P4 input","P4 output","P5 input","P5 output",
+      "Segment 1 type","Segment 2 type","Segment 3 type","Segment 4 type"};
     for(int bank=0;bank<5 && used>0 && static_cast<size_t>(used)<sizeof(log);++bank) {
       int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
         "\r\n%s CURVE CONTROL INPUTS\r\n",curveNames[bank]);
       if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
       for(int v=0;v<18 && used>0 && static_cast<size_t>(used)<sizeof(log);++v) {
-        n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),"C%02d=%.5f%s",
-          v+1,mStats->curveControlInputs[bank][v].load(std::memory_order_relaxed),(v==17?"\r\n":" | "));
+        n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),"%s=%.5f%s",
+          curveParamNames[v],mStats->curveControlInputs[bank][v].load(std::memory_order_relaxed),(v==17?"\r\n":" | "));
         if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
       }
     }
