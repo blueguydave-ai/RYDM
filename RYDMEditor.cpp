@@ -174,17 +174,17 @@ private:
     static const char* curveNames[5]={"INDIVIDUAL","MASTER","LOW","MID","HIGH"};
     for(int bank=0;bank<5 && used>0 && static_cast<size_t>(used)<sizeof(log);++bank) {
       int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "\r\n%s CURVE CONTROL INPUTS\\r\\n",curveNames[bank]);
+        "\r\n%s CURVE CONTROL INPUTS\r\n",curveNames[bank]);
       if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
       for(int v=0;v<18 && used>0 && static_cast<size_t>(used)<sizeof(log);++v) {
         n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),"C%02d=%.5f%s",
-          v+1,mStats->curveControlInputs[bank][v].load(std::memory_order_relaxed),(v==17?"\\r\\n":" | "));
+          v+1,mStats->curveControlInputs[bank][v].load(std::memory_order_relaxed),(v==17?"\r\n":" | "));
         if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
       }
     }
     for(int b=0;b<3 && used>0 && static_cast<size_t>(used)<sizeof(log);++b) {
       int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "%s CONTROL INPUTS: Sauce %.2f dB (shape %.0f) | Bounce %.2f%% (shape %.0f) | Tail %.2f%% (shape %.0f) | Threshold %.2f dB\\r\\n",
+        "%s CONTROL INPUTS: Sauce %.2f dB (shape %.0f) | Bounce %.2f%% (shape %.0f) | Tail %.2f%% (shape %.0f) | Threshold %.2f dB\r\n",
         b==0?"LOW":(b==1?"MID":"HIGH"),
         mStats->bandControlInputs[b][0].load(std::memory_order_relaxed),
         mStats->bandControlInputs[b][1].load(std::memory_order_relaxed),
