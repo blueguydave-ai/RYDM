@@ -25,6 +25,10 @@ struct RYDMDiagnostics
   std::atomic<uint64_t> nonFiniteSamples {0};
   std::atomic<uint64_t> overCeilingSamples {0};
   std::atomic<float> bandInputPeak[3] {}, bandOutputPeak[3] {};
+  std::atomic<float> bandPostEnvelopePeak[3] {};
+  std::atomic<float> bandEnvelopeGain[3] {1.f,1.f,1.f};
+  std::atomic<float> bandCurveGain[3] {1.f,1.f,1.f};
+  std::atomic<float> bandCombinedGain[3] {1.f,1.f,1.f};
   std::atomic<float> bandFastEnv[3] {}, bandSlowEnv[3] {}, bandDetectedPeak[3] {};
   std::atomic<float> bandTransientMask[3] {}, bandThresholdWeight[3] {};
   std::atomic<float> bandSauceGain[3] {1.f,1.f,1.f}, bandReleaseGain[3] {1.f,1.f,1.f};
@@ -41,6 +45,10 @@ struct RYDMDiagnostics
   std::atomic<float> lowMidCrossoverHz {250.f}, midHighCrossoverHz {4000.f}, saturationPercent {};
   std::atomic<float> sauceSettingDb {}, bounceSetting {}, tailSetting {};
   std::atomic<float> stageUsPerSample[4] {}, stageRealtimePercent[4] {};
+  std::atomic<float> saturationInputPeakDb {-96.f}, saturationOutputPeakDb {-96.f};
+  std::atomic<float> preLimiterPeakDb {-96.f}, postLimiterPeakDb {-96.f};
+  std::atomic<float> blockPeakDeltaDb {}, callbackDurationUs {}, callbackPeakDurationUs {};
+  std::atomic<uint64_t> overBudgetBlocks {};
   // [band][Sauce, Sauce shape, Bounce, Bounce shape, Tail, Tail shape, threshold]
   std::atomic<float> individualControlInputs[7] {};
   std::atomic<float> bandControlInputs[3][7] {};
