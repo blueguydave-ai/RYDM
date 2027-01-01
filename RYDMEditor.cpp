@@ -13,10 +13,173 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <cstring>
+#ifdef _WIN32
+  #define NOMINMAX
+  #include <windows.h>
+#endif
 
 using namespace iplug::igraphics;
 
 namespace rydm_ui {
+
+class DiagnosticsOverlayControl final : public IControl
+{
+public:
+  DiagnosticsOverlayControl(const IRECT& bounds,const RYDMDiagnostics* stats)
+  : IControl(bounds),mStats(stats) {}
+
+  void Draw(IGraphics& g) override
+  {
+    g.FillRect(IColor(246,10,12,15),mRECT);
+    g.DrawRect(IColor(255,190,82,43),mRECT,nullptr,1.4f);
+    g.DrawText(IText(17.f,kText,"Roboto-Regular"),"RYDM  /  RUNTIME DIAGNOSTICS  /  TEMPORARY",
+      IRECT(mRECT.L+22.f,mRECT.T+17.f,mRECT.R-22.f,mRECT.T+46.f));
+    g.DrawText(IText(9.f,kMuted,"Roboto-Regular"),
+      "LIVE HOST MEMORY + PLUGIN AUDIO-PROCESSING TELEMETRY",
+      IRECT(mRECT.L+22.f,mRECT.T+48.f,mRECT.R-22.f,mRECT.T+65.f));
+
+    const float cpu=mStats?mStats->cpuPercent.load(std::memory_order_relaxed):0.f;
+    const float cpuPeak=mStats?mStats->cpuPeakPercent.load(std::memory_order_relaxed):0.f;
+    const float privateMB=mStats?mStats->privateMB.load(std::memory_order_relaxed):0.f;
+    const float workingMB=mStats?mStats->workingSetMB.load(std::memory_order_relaxed):0.f;
+    const float sr=mStats?mStats->sampleRate.load(std::memory_order_relaxed):0.f;
+    const float inDb=mStats?mStats->inputPeakDb.load(std::memory_order_relaxed):-96.f;
+    const float outDb=mStats?mStats->outputPeakDb.load(std::memory_order_relaxed):-96.f;
+    const unsigned frames=mStats?mStats->blockFrames.load(std::memory_order_relaxed):0;
+    const unsigned inCh=mStats?mStats->inputChannels.load(std::memory_order_relaxed):0;
+    const unsigned outCh=mStats?mStats->outputChannels.load(std::memory_order_relaxed):0;
+    const unsigned mode=mStats?mStats->mode.load(std::memory_order_relaxed):0;
+    const uint64_t blocks=mStats?mStats->audioBlocks.load(std::memory_order_relaxed):0;
+    const uint64_t bad=mStats?mStats->nonFiniteSamples.load(std::memory_order_relaxed):0;
+    const uint64_t ceiling=mStats?mStats->overCeilingSamples.load(std::memory_order_relaxed):0;
+
+    char line[256];
+    const float left=mRECT.L+25.f, right=mRECT.R-25.f;
+    float y=mRECT.T+91.f;
+    auto drawLine=[&](const char* label,const char* value) {
+      g.DrawText(IText(10.f,kMuted,"Roboto-Regular"),label,IRECT(left,y,left+255.f,y+19.f));
+      g.DrawText(IText(11.f,kText,"Roboto-Regular"),value,IRECT(left+260.f,y,right,y+19.f));
+      y+=43.f;
+    };
+    std::snprintf(line,sizeof(line),"Private bytes: %.1f MB     |     Working set: %.1f MB",privateMB,workingMB);
+    drawLine("HOST PROCESS MEMORY",line);
+    std::snprintf(line,sizeof(line),"Current: %.2f%% realtime     |     Peak: %.2f%% realtime",cpu,cpuPeak);
+    drawLine("AUDIO PROCESSING LOAD",line);
+    std::snprintf(line,sizeof(line),"%.0f Hz     |     %u frames/block     |     %u in / %u out",sr,frames,inCh,outCh);
+    drawLine("AUDIO CONFIGURATION",line);
+    std::snprintf(line,sizeof(line),"%s     |     Input peak: %.1f dBFS     |     Output peak: %.1f dBFS",
+                  mode?"FULL TRACK":"INDIVIDUAL",inDb,outDb);
+    drawLine("ACTIVE MODE / LEVELS",line);
+    std::snprintf(line,sizeof(line),"Blocks: %llu     |     Non-finite samples: %llu     |     Near-ceiling samples: %llu",
+                  static_cast<unsigned long long>(blocks),
+                  static_cast<unsigned long long>(bad),
+                  static_cast<unsigned long long>(ceiling));
+    drawLine("CUMULATIVE COUNTERS",line);
+
+    g.DrawText(IText(9.f,kMuted,"Roboto-Regular"),
+      "Memory figures belong to the DAW host process (e.g. FL Studio), not RYDM alone.",
+      IRECT(left,y+3.f,right,y+20.f));
+    g.DrawText(IText(9.f,kMuted,"Roboto-Regular"),
+      "CPU is measured around RYDM's audio callback; it is not total system CPU usage.",
+      IRECT(left,y+22.f,right,y+39.f));
+
+    const IRECT copy(mRECT.R-270.f,mRECT.B-55.f,mRECT.R-145.f,mRECT.B-20.f);
+    const IRECT close(mRECT.R-130.f,mRECT.B-55.f,mRECT.R-22.f,mRECT.B-20.f);
+    g.FillRect(kOrange,copy);
+    g.DrawRect(IColor(255,230,160,125),copy,nullptr,0.8f);
+    g.DrawText(IText(10.f,IColor(255,20,20,20),"Roboto-Regular",EAlign::Center),"COPY LOG",copy);
+    g.FillRect(IColor(225,31,34,38),close);
+    g.DrawRect(IColor(180,130,132,135),close,nullptr,0.8f);
+    g.DrawText(IText(10.f,kText,"Roboto-Regular",EAlign::Center),"CLOSE",close);
+  }
+
+  void OnMouseDown(float x,float y,const IMouseMod&) override
+  {
+    const IRECT copy(mRECT.R-270.f,mRECT.B-55.f,mRECT.R-145.f,mRECT.B-20.f);
+    const IRECT close(mRECT.R-130.f,mRECT.B-55.f,mRECT.R-22.f,mRECT.B-20.f);
+    if(copy.Contains(x,y)) CopyLog();
+    else if(close.Contains(x,y)) { Hide(true); SetDirty(false); }
+  }
+
+private:
+  std::string BuildLog() const
+  {
+    if(!mStats) return "RYDM diagnostics unavailable.\r\n";
+    char log[2048];
+    std::snprintf(log,sizeof(log),
+      "RYDM TEMPORARY RUNTIME DIAGNOSTICS\r\n"
+      "=================================\r\n"
+      "HOST PROCESS MEMORY (shared DAW process, not plugin-only)\r\n"
+      "Private bytes: %.2f MB\r\nWorking set: %.2f MB\r\n"
+      "PLUGIN AUDIO CALLBACK\r\n"
+      "Current realtime load: %.3f%%\r\nPeak realtime load: %.3f%%\r\n"
+      "Sample rate: %.0f Hz\r\nBlock frames: %u\r\nInput channels: %u\r\nOutput channels: %u\r\n"
+      "Mode: %s\r\nInput block peak: %.2f dBFS\r\nOutput block peak: %.2f dBFS\r\n"
+      "Audio blocks processed: %llu\r\nNon-finite samples detected: %llu\r\n"
+      "Samples at/above -0.001 dBFS threshold: %llu\r\n"
+      "NOTES\r\n"
+      "Host memory includes FL Studio and all loaded plugins. This plugin does not currently intercept "
+      "the host allocator, so host memory cannot be attributed to RYDM alone. CPU load is measured "
+      "around RYDM's ProcessBlock callback and excludes other plugins and host overhead.\r\n",
+      mStats->privateMB.load(std::memory_order_relaxed),
+      mStats->workingSetMB.load(std::memory_order_relaxed),
+      mStats->cpuPercent.load(std::memory_order_relaxed),
+      mStats->cpuPeakPercent.load(std::memory_order_relaxed),
+      mStats->sampleRate.load(std::memory_order_relaxed),
+      mStats->blockFrames.load(std::memory_order_relaxed),
+      mStats->inputChannels.load(std::memory_order_relaxed),
+      mStats->outputChannels.load(std::memory_order_relaxed),
+      mStats->mode.load(std::memory_order_relaxed)?"FULL TRACK":"INDIVIDUAL",
+      mStats->inputPeakDb.load(std::memory_order_relaxed),
+      mStats->outputPeakDb.load(std::memory_order_relaxed),
+      static_cast<unsigned long long>(mStats->audioBlocks.load(std::memory_order_relaxed)),
+      static_cast<unsigned long long>(mStats->nonFiniteSamples.load(std::memory_order_relaxed)),
+      static_cast<unsigned long long>(mStats->overCeilingSamples.load(std::memory_order_relaxed)));
+    return std::string(log);
+  }
+
+  void CopyLog() const
+  {
+#ifdef _WIN32
+    const std::string text=BuildLog();
+    if(!OpenClipboard(nullptr)) return;
+    EmptyClipboard();
+    HGLOBAL memory=GlobalAlloc(GMEM_MOVEABLE,text.size()+1);
+    if(memory) {
+      void* destination=GlobalLock(memory);
+      if(destination) {
+        std::memcpy(destination,text.c_str(),text.size()+1);
+        GlobalUnlock(memory);
+        if(!SetClipboardData(CF_TEXT,memory)) GlobalFree(memory);
+      } else GlobalFree(memory);
+    }
+    CloseClipboard();
+#endif
+  }
+
+  const RYDMDiagnostics* mStats=nullptr;
+};
+
+class DiagnosticsToggleControl final : public IControl
+{
+public:
+  DiagnosticsToggleControl(const IRECT& bounds,DiagnosticsOverlayControl* panel)
+  : IControl(bounds),mPanel(panel) {}
+  void Draw(IGraphics& g) override
+  {
+    g.FillRect(IColor(190,27,29,32),mRECT);
+    g.DrawRect(IColor(165,190,82,43),mRECT,nullptr,0.8f);
+    g.DrawText(IText(8.f,kMuted,"Roboto-Regular",EAlign::Center),"LOG",mRECT);
+  }
+  void OnMouseDown(float,float,const IMouseMod&) override
+  {
+    if(mPanel) { mPanel->Hide(false); mPanel->SetDirty(false); }
+  }
+private:
+  DiagnosticsOverlayControl* mPanel=nullptr;
+};
+
 
 class BandExpander final : public IControl
 {
@@ -483,6 +646,8 @@ void AttachEditor(IGraphics& g,
                   const std::atomic<unsigned>* waveWrite,
                   const std::atomic<float>* curvePeakDb,
                   const std::atomic<float>* outputPeakDb,
+                  const RYDMDiagnostics* diagnostics,
+                  IControl*& diagnosticsControl,
                   std::vector<IControl*>& individualControls,
                   std::vector<IControl*>& fullTrackControls)
 {
@@ -621,5 +786,13 @@ void AttachEditor(IGraphics& g,
   // immediately instead of waiting for the first idle callback.
   for(auto* control : fullTrackControls)
     if(control) control->Hide(true);
+
+  // Diagnostics are a temporary overlay. They do not move or resize any
+  // existing controls and remain hidden until the small LOG tab is clicked.
+  auto* diagnosticsPanel=new DiagnosticsOverlayControl(IRECT(80.f,105.f,1200.f,710.f),diagnostics);
+  diagnosticsControl=diagnosticsPanel;
+  g.AttachControl(diagnosticsPanel);
+  diagnosticsPanel->Hide(true);
+  g.AttachControl(new DiagnosticsToggleControl(IRECT(1222.f,724.f,1272.f,752.f),diagnosticsPanel));
 }
 } // namespace rydm_ui
