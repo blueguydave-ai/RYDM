@@ -91,7 +91,7 @@ RYDM::RYDM(const InstanceInfo& info)
     mIndividualControls.clear();
     mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
-                          &mWaveWrite, mCurvePeakDb.data(), &mOutputPeakDb, mIndividualControls, mFullTrackControls);
+                          &mWaveWrite, mCurvePeakDb.data(), &mOutputPeakDb, &mDiagnostics, mDiagnosticsControl, mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
   };
 #endif
@@ -142,6 +142,7 @@ void RYDM::OnIdle()
   // pointers are invalid and must never be dereferenced.
   if(!GetUI()) {
     mReactorControl=nullptr;
+    mDiagnosticsControl=nullptr;
     mIndividualControls.clear();
     mFullTrackControls.clear();
     mLastUIMode=-1;
