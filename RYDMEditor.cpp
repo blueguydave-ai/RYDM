@@ -129,9 +129,9 @@ public:
                      extraParameterBase+2,extraParameterBase+3,parameterBase+6,parameterBase+7,
                      parameterBase+8,parameterBase+9,typeParameterBase,typeParameterBase+1,
                      typeParameterBase+2,typeParameterBase+3}),
-    mLabel(label?label:"CURVE"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
+    mLabel(label?label:"COMPRESSION TRANSFER"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag anchors to set input/output levels. Double-click to add a point. Drag a segment handle to bend it; right-click a handle to cycle SINGLE, DOUBLE, HOLD, STAIRS and SMOOTH STAIRS. A flat floor segment or HOLD-to-MUTE closes the gate.");
+    SetTooltip("Drag anchors to set input/output levels. Double-click an optional point to delete it, or double-click empty graph space to add one. Drag a segment handle to bend it; right-click a handle to cycle curve types. The curve maps detected input level to output level.");
   }
 
   void Draw(IGraphics& g) override
@@ -273,9 +273,9 @@ public:
         const int pointParam=PointParameterIndex(removeSlot);
         SetValueFromUserInput(0.0,pointParam);
         SetValueFromUserInput(0.0,pointParam+1);
-      } else {
-        for(int i=0;i<NVals();++i) SetValueToDefault(i);
       }
+      // A right-click away from a point or handle is intentionally a no-op.
+      // It must never reset the complete transfer curve as a side effect.
       mDragKind=0;
       return;
     }
@@ -332,14 +332,36 @@ public:
   void OnMouseUp(float,float,const IMouseMod&) override { mDragKind=0; }
   void OnMouseDblClick(float x,float y,const IMouseMod&) override
   {
+    const IRECT plot=PlotRect();
+    const double width=std::max(1.f,plot.R-plot.L);
+    const double height=std::max(1.f,plot.B-plot.T);
     const auto values=ReadValues();
+    double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
+    rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+
+    // Double-clicking an optional anchor removes exactly that anchor.
+    int removeSlot=-1;
+    double closest=14.0*14.0;
+    for(int i=0;i<nodeCount;++i) if(nodeSlots[i]>=3) {
+      const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
+      const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+      if(d2<closest) { closest=d2; removeSlot=nodeSlots[i]; }
+    }
+    if(removeSlot>=3) {
+      const int pointParam=PointParameterIndex(removeSlot);
+      SetValueFromUserInput(0.0,pointParam);
+      SetValueFromUserInput(0.0,pointParam+1);
+      mDragKind=0;
+      return;
+    }
+
+    // Otherwise add a point in the first available optional slot.
     int slot=-1;
     if(values[6]<=1.0e-4) slot=3;
     else if(values[8]<=1.0e-4) slot=4;
     if(slot>=0) {
-      const IRECT plot=PlotRect();
-      const double px=ClampRange((x-plot.L)/std::max(1.f,plot.R-plot.L),0.02,0.98);
-      const double py=Clamp01((plot.B-y)/std::max(1.f,plot.B-plot.T));
+      const double px=ClampRange((x-plot.L)/width,0.02,0.98);
+      const double py=Clamp01((plot.B-y)/height);
       const int pointParam=PointParameterIndex(slot);
       SetValueFromUserInput(px,pointParam);
       SetValueFromUserInput(py,pointParam+1);
