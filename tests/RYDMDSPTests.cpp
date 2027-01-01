@@ -329,10 +329,14 @@ int main()
     // follows the hit, while the deliberately slower gain attack lets the
     // first milliseconds through before compression settles.
     {
+      const double transientCompression[rydm::TransferCurve::kParameterCount]={
+        0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+        0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
+      };
       rydm::DynamicTransferCurve transientCompressor;
       double firstTwoMsGain=1.0, settledGain=1.0;
       for(int n=0;n<4800;++n) {
-        const double gain=transientCompressor.Process(1.5,48000.0,neutral);
+        const double gain=transientCompressor.Process(1.5,48000.0,transientCompression);
         if(n==95) firstTwoMsGain=gain;
         if(n==4799) settledGain=gain;
       }
