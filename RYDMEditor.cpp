@@ -350,7 +350,7 @@ public:
     const int selected=static_cast<int>(std::round(
       param?param->FromNormalized(GetValue()):GetValue()*2.0));
     const float labelWidth=38.f,gap=3.f;
-    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-2.f*gap)/3.f);
+    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-3.f*gap)/3.f);
     g.DrawText(IText(7.5f,kMuted,"Roboto-Regular",EAlign::Near),mLabel.c_str(),
       IRECT(mRECT.L+1.f,mRECT.T,mRECT.L+labelWidth-2.f,mRECT.B));
     for(int i=0;i<3;++i) {
@@ -368,7 +368,7 @@ public:
   void OnMouseDown(float x,float,const IMouseMod&) override
   {
     const float labelWidth=38.f,gap=3.f;
-    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-2.f*gap)/3.f);
+    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-3.f*gap)/3.f);
     const int selected=std::max(0,std::min(2,
       static_cast<int>((x-(mRECT.L+labelWidth+gap))/(buttonWidth+gap))));
     const IParam* param=GetParam(0);
