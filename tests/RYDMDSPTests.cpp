@@ -213,7 +213,7 @@ int main()
     Require(rydm::TransferCurve::IsIdentity(neutral),
             "default band curve is recognized as a transparent identity");
     double nonIdentity[rydm::TransferCurve::kParameterCount];
-    std::copy(std::begin(neutral),std::end(neutral),std::begin(nonIdentity));
+    for(int i=0;i<rydm::TransferCurve::kParameterCount;++i) nonIdentity[i]=neutral[i];
     nonIdentity[3]=0.50;
     Require(!rydm::TransferCurve::IsIdentity(nonIdentity),
             "a changed curve anchor disables neutral crossover bypass");
