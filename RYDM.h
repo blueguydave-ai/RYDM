@@ -95,6 +95,7 @@ private:
   // Actual post-limiter output peak shared by every envelope view.
   std::atomic<float> mOutputPeakDb {-96.0f};
   RYDMDiagnostics mDiagnostics;
+  IControl* mDiagnosticsControl = nullptr;
   std::chrono::steady_clock::time_point mLastMemorySample{};
   std::atomic<unsigned> mWaveWrite {0};
   unsigned mWaveDecimator = 0;
