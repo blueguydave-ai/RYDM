@@ -337,6 +337,49 @@ private:
 };
 
 
+class ResponseSelectorControl final : public IControl
+{
+public:
+  ResponseSelectorControl(const IRECT& bounds,int parameter,const char* label)
+  : IControl(bounds,parameter),mLabel(label?label:"RESPONSE") {}
+
+  void Draw(IGraphics& g) override
+  {
+    static const char* labels[3]={"SHARP","MID","SLOW"};
+    const IParam* param=GetParam(0);
+    const int selected=static_cast<int>(std::round(
+      param?param->FromNormalized(GetValue()):GetValue()*2.0));
+    const float labelWidth=38.f,gap=3.f;
+    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-2.f*gap)/3.f);
+    g.DrawText(IText(7.5f,kMuted,"Roboto-Regular",EAlign::Near),mLabel.c_str(),
+      IRECT(mRECT.L+1.f,mRECT.T,mRECT.L+labelWidth-2.f,mRECT.B));
+    for(int i=0;i<3;++i) {
+      const float left=mRECT.L+labelWidth+gap+i*(buttonWidth+gap);
+      const IRECT button(left,mRECT.T+1.f,left+buttonWidth,mRECT.B-1.f);
+      const bool active=i==selected;
+      g.FillRect(active?kOrange:IColor(205,30,33,36),button);
+      g.DrawRect(active?IColor(255,228,142,105):IColor(135,105,109,113),
+                 button,nullptr,0.8f);
+      g.DrawText(IText(7.5f,active?IColor(255,20,20,20):kText,
+                       "Roboto-Regular",EAlign::Center),labels[i],button);
+    }
+  }
+
+  void OnMouseDown(float x,float,const IMouseMod&) override
+  {
+    const float labelWidth=38.f,gap=3.f;
+    const float buttonWidth=std::max(1.f,(mRECT.R-mRECT.L-labelWidth-2.f*gap)/3.f);
+    const int selected=std::max(0,std::min(2,
+      static_cast<int>((x-(mRECT.L+labelWidth+gap))/(buttonWidth+gap))));
+    const IParam* param=GetParam(0);
+    const double normalized=param?param->ToNormalized(selected):selected/2.0;
+    SetValueFromUserInput(normalized);
+  }
+
+private:
+  std::string mLabel;
+};
+
 class BandExpander final : public IControl
 {
 public:
@@ -919,9 +962,7 @@ void AttachEditor(IGraphics& g,
 
   // Branding uses iPlug's guaranteed default font until the bundled font assets
   // are registered as real resources. Unregistered font IDs made these labels vanish.
-  g.AttachControl(new ITextControl(IRECT(58, 25, 215, 84), "RYDM", IText(43.f, kText, "Roboto-Regular")));
-  g.AttachControl(new ITextControl(IRECT(218, 37, 280, 73), "File",
-                                   IText(19.f, kMuted, "Roboto-Regular")));
+  g.AttachControl(new ITextControl(IRECT(58, 22, 245, 86), "RYDM", IText(49.f, kText, "Roboto-Regular")));
   g.AttachControl(new ITextControl(IRECT(58, 25, 1218, 84), "by waytoojayy",
                                    IText(22.f, kMuted, "Roboto-Regular", EAlign::Far)));
   // An abstract transient-to-tail glyph replaces descriptive UI copy.
@@ -947,7 +988,7 @@ void AttachEditor(IGraphics& g,
     group.push_back(c);
   };
   auto addShape = [&](int param, const IRECT& r, std::vector<IControl*>& group) {
-    auto* c = new IVTabSwitchControl(r, param, {"SHARP", "MED", "SLOW"},
+    auto* c = new IVTabSwitchControl(r, param, {"SHARP", "MID", "SLOW"},
                                      "", TabStyle());
     g.AttachControl(c);
     group.push_back(c);
@@ -955,14 +996,14 @@ void AttachEditor(IGraphics& g,
 
   // Individual mode: five primary knobs plus a direct-edit master transfer curve.
   const int individualParams[5]={kSauce,kBounce,kTail,kThreshold,kSaturation};
-  const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","DETECT","SATURATION"};
+  const char* individualNames[5]={"SAUCE","BOUNCE","TAIL","SENSITIVITY","SATURATION"};
   for(int i=0;i<5;++i) {
     const float x=40.f+i*130.f;
     addKnob(individualParams[i],individualNames[i],IRECT(x,420,x+100.f,530),individualControls);
   }
   auto* individualCurve=new TransferCurveControl(
     IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,kIndividualCurveType0,
-    "INPUT / OUTPUT ENVELOPE  (-\u221E dB TO +9 dB)",&curvePeakDb[0],outputPeakDb);
+    "COMPRESSOR TRANSFER  (-\u221E dB TO +9 dB)",&curvePeakDb[0],outputPeakDb);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);
@@ -989,7 +1030,7 @@ void AttachEditor(IGraphics& g,
   const int curveStarts[4]={kLowCurveP1X,kMidCurveP1X,kHighCurveP1X,kMasterCurveP1X};
   const int curveExtraStarts[4]={kLowCurveP4X,kMidCurveP4X,kHighCurveP4X,kMasterCurveP4X};
   const int curveTypeStarts[4]={kLowCurveType0,kMidCurveType0,kHighCurveType0,kMasterCurveType0};
-  const char* curveLabels[4]={"LOW TRANSFER","MID TRANSFER","HIGH TRANSFER","MASTER TRANSFER"};
+  const char* curveLabels[4]={"LOW COMPRESSION","MID COMPRESSION","HIGH COMPRESSION","MASTER COMPRESSION"};
   std::array<IControl*,4> curveBanks{};
   for(int bank=0;bank<4;++bank) {
     auto* curve=new TransferCurveControl(
@@ -1031,8 +1072,8 @@ void AttachEditor(IGraphics& g,
     g.AttachControl(expander);
     fullTrackControls.push_back(expander);
 
-    auto addAdvancedShape = [&](int param,const IRECT& r) {
-      auto* control=new IVTabSwitchControl(r,param,{"SHARP","MED","SLOW"},"",TabStyle());
+    auto addAdvancedShape = [&](int param,const IRECT& r,const char* label) {
+      auto* control=new ResponseSelectorControl(r,param,label);
       g.AttachControl(control);
       expander->AddAdvancedControl(control,r);
     };
@@ -1049,9 +1090,11 @@ void AttachEditor(IGraphics& g,
       g.AttachControl(knob);
       expander->AddAdvancedControl(knob,knobRect);
     }
-    addAdvancedShape(starts[band]+1,IRECT(x+4.f,735.f,x+60.f,758.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+64.f,735.f,x+120.f,758.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+124.f,735.f,x+180.f,758.f));
+    // Full-width, clearly separated response choices replace the cramped
+    // three-way tabs. Each row names the control it belongs to.
+    addAdvancedShape(starts[band]+1,IRECT(x+4.f,735.f,x+180.f,754.f),"SAUCE");
+    addAdvancedShape(starts[band]+3,IRECT(x+4.f,756.f,x+180.f,775.f),"BOUNCE");
+    addAdvancedShape(starts[band]+5,IRECT(x+4.f,777.f,x+180.f,796.f),"TAIL");
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
