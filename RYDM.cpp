@@ -42,6 +42,16 @@ RYDM::RYDM(const InstanceInfo& info)
     std::log(250.0/20.0)/std::log(1000.0),0.0,1.0,0.001);
   GetParam(kMidHighCrossover)->InitDouble("Mid/High Crossover",
     std::log(4000.0/20.0)/std::log(1000.0),0.0,1.0,0.001);
+  const int attackParams[3]={kLowAttack,kMidAttack,kHighAttack};
+  const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
+  const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+  const char* envBandNames[3]={"Low","Mid","High"};
+  for(int b=0;b<3;++b) {
+    const std::string prefix=std::string(envBandNames[b])+" ";
+    GetParam(attackParams[b])->InitDouble((prefix+"Attack").c_str(),0.12,0.1,100.0,0.01,"ms");
+    GetParam(releaseParams[b])->InitDouble((prefix+"Release").c_str(),25.0,5.0,2000.0,0.1,"ms");
+    GetParam(sustainParams[b])->InitDouble((prefix+"Sustain").c_str(),0.0,-24.0,12.0,0.1,"dB");
+  }
 
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* bands[3]={"Low","Mid","High"};
@@ -64,7 +74,7 @@ RYDM::RYDM(const InstanceInfo& info)
   const char* curveNames[5]={"Individual Curve","Global Curve","Low Curve","Mid Curve","High Curve"};
   const char* curveFields[10]={"Point 1 Input","Point 1 Output","Point 2 Input","Point 2 Output",
                                "Point 3 Input","Point 3 Output","Bend 1","Bend 2","Bend 3","Bend 4"};
-  const double curveDefaults[10]={0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,0.50,0.50,0.50,0.50};
+  const double curveDefaults[10]={0.0,0.0,2.0/3.0,2.0/3.0,1.0,1.0,0.50,0.50,0.50,0.50};
   for(int c=0;c<5;++c) {
     for(int p=0;p<10;++p) {
       const std::string name=std::string(curveNames[c])+" "+curveFields[p];
@@ -320,7 +330,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         thresholdDb=mSmooth[kThreshold];
       }
       const bool selected=fullTrack||frequency==3||frequency==b;
-      const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
+      const int attackParams[3]={kLowAttack,kMidAttack,kHighAttack};
+      const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
+      const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+      const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,
+        thresholdDb,mSmooth[attackParams[b]],mSmooth[releaseParams[b]],mSmooth[sustainParams[b]]);
       gains[b]=selected?bandGain:1.0;
       bandEnvelopeGainLast[b]=gains[b];
 
@@ -422,8 +436,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int thresholdInputParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
   for(int b=0;b<3;++b) {
     const int p=bandStarts[b];
-    const int indices[7]={p,p+1,p+2,p+3,p+4,p+5,thresholdInputParams[b]};
-    for(int v=0;v<7;++v) mDiagnostics.bandControlInputs[b][v].store(
+    const int attackParams[3]={kLowAttack,kMidAttack,kHighAttack};
+    const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
+    const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+    const int indices[10]={p,p+1,p+2,p+3,p+4,p+5,thresholdInputParams[b],attackParams[b],releaseParams[b],sustainParams[b]};
+    for(int v=0;v<10;++v) mDiagnostics.bandControlInputs[b][v].store(
       static_cast<float>(mSmooth[indices[v]]),std::memory_order_relaxed);
   }
   for(int bank=0;bank<5;++bank) {
