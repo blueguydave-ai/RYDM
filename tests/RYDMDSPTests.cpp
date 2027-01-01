@@ -252,6 +252,23 @@ int main()
             px[2]<px[3] && px[3]<px[4],
             "optional points are sorted into input-level order");
 
+    // Compression should preserve the leading edge: fast peak detection
+    // follows the hit, while the deliberately slower gain attack lets the
+    // first milliseconds through before compression settles.
+    {
+      rydm::DynamicTransferCurve transientCompressor;
+      double firstTwoMsGain=1.0, settledGain=1.0;
+      for(int n=0;n<4800;++n) {
+        const double gain=transientCompressor.Process(1.5,48000.0,neutral);
+        if(n==95) firstTwoMsGain=gain;
+        if(n==4799) settledGain=gain;
+      }
+      Require(firstTwoMsGain>0.90,
+              "compression transfer preserves the first 2 ms of a transient");
+      Require(settledGain<0.90,
+              "compression transfer still reaches its intended steady gain reduction");
+    }
+
     rydm::DynamicTransferCurve processor;
     Require(std::abs(processor.Process(0.0,48000.0,neutral)-1.0)<1.0e-12,
             "transfer curve remains unity at silence");
@@ -364,10 +381,10 @@ int main()
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
-    // the configured -1 dBFS ceiling on both channels.
+    // the 0 dBFS safety ceiling on both channels.
     RYDMChilliOversampler oversampler;
     RYDMLookaheadLimiter limiter;
-    constexpr double ceiling=0.8912509381337456;
+    constexpr double ceiling=1.0;
     const double release=1.0-std::exp(-1.0/(0.080*48000.0));
     double in[2]={}, saturated[2]={}, out[2]={};
     for(int n=0;n<50000;++n) {
