@@ -236,6 +236,17 @@ class TransferCurve
 {
 public:
   static constexpr int kParameterCount = 18;
+
+  // Host/UI order is P1-P3, four bends, P4-P5, four segment types.
+  // DSP order is P1-P5, four bends, four segment types. Keep this mapping
+  // centralized so editable points can never be mistaken for bend controls.
+  static void PackControlValues(const double* controls, double* dsp)
+  {
+    for(int i=0;i<6;++i) dsp[i]=controls[i];
+    for(int i=0;i<4;++i) dsp[6+i]=controls[10+i];
+    for(int i=0;i<4;++i) dsp[10+i]=controls[6+i];
+    for(int i=0;i<4;++i) dsp[14+i]=controls[14+i];
+  }
   // The graph coordinate is a companded amplitude axis: p=0 is exact silence
   // (-infinity dB), p=2/3 is unity (0 dB), and p=1 is +9 dB. This retains the
   // old default anchor positions while giving quiet levels more usable space.
