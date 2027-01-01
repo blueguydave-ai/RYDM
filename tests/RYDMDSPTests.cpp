@@ -435,6 +435,9 @@ int main()
     Require(largestParameterStep<0.01,
             "live curve changes produce smooth gain transitions without zipper steps");
 
+    // Flat/Hold curve segments must not turn the compressor into a gate.
+    // The compressor transfer is always finite-ratio above threshold and
+    // unity below threshold, even when old projects contain legacy gate modes.
     double gated[rydm::TransferCurve::kParameterCount]={
       0.0,0.0,2.0/3.0,0.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50,0.0,0.0,0.0,0.0
@@ -443,19 +446,18 @@ int main()
       0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50,2.0,0.0,0.0,0.0
     };
-    rydm::DynamicTransferCurve defaultQuietProcessor, defaultAtFloorProcessor;
-    rydm::DynamicTransferCurve gateProcessor, inRangeGateProcessor, holdGateProcessor;
-    double quietGain=1.0, atFloorGain=1.0, gateGain=1.0, inRangeGateGain=1.0, holdGateGain=1.0;
-    constexpr double minus18Db=0.12589254117941673;
+    rydm::DynamicTransferCurve belowThresholdProcessor, finiteRatioProcessor, holdProcessor;
+    double belowThresholdGain=1.0, finiteRatioGain=1.0, holdGain=1.0;
     for(int n=0;n<24000;++n) {
-      quietGain=defaultQuietProcessor.Process(0.05,48000.0,neutral);
-      atFloorGain=defaultAtFloorProcessor.Process(minus18Db,48000.0,neutral);
-      gateGain=gateProcessor.Process(0.05,48000.0,gated);
-      inRangeGateGain=inRangeGateProcessor.Process(0.20,48000.0,gated);
-      holdGateGain=holdGateProcessor.Process(0.20,48000.0,holdGate);
+      belowThresholdGain=belowThresholdProcessor.Process(0.20,48000.0,gated);
+      finiteRatioGain=finiteRatioProcessor.Process(1.50,48000.0,gated);
+      holdGain=holdProcessor.Process(1.50,48000.0,holdGate);
     }
-    Require(quietGain>0.95 && atFloorGain>0.95,
-            "default curve preserves material below and exactly at the graph floor");
+    Require(belowThresholdGain>0.999,
+            "compressor never changes gain below its threshold anchor");
+    Require(finiteRatioGain>0.0 && finiteRatioGain<1.0 &&
+            holdGain>0.0 && holdGain<1.0,
+            "legacy flat/Hold curves cannot hard-gate or limit the compressor output");
 
     double raisedFirst[rydm::TransferCurve::kParameterCount]={
       0.0,0.25,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
@@ -463,29 +465,14 @@ int main()
     };
     rydm::DynamicTransferCurve justBelowFormerMarker,atFormerMarker;
     double justBelowGain=1.0,atMarkerGain=1.0;
+    constexpr double minus18Db=0.12589254117941673;
     for(int n=0;n<24000;++n) {
       justBelowGain=justBelowFormerMarker.Process(minus18Db*0.9995,48000.0,raisedFirst);
       atMarkerGain=atFormerMarker.Process(minus18Db,48000.0,raisedFirst);
     }
     Require(std::abs(justBelowGain-atMarkerGain)<0.01,
-            "transfer response remains continuous across the former -18 dB marker");
+            "compressor response remains continuous around quiet input levels");
 
-    Require(gateGain<0.001 && inRangeGateGain<0.001 && holdGateGain<0.001,
-            "flat-floor and Hold-to-MUTE transfer segments hard-gate the intended signal range");
-
-    rydm::DynamicTransferCurve gateTransition;
-    double previousGateGain=1.0, largestGateCloseStep=0.0, reopenedGain=0.0;
-    for(int n=0;n<24000;++n) {
-      const double* activeCurve=n<12000?neutral:gated;
-      const double gain=gateTransition.Process(0.20,48000.0,activeCurve);
-      if(n>=12000 && n<12500)
-        largestGateCloseStep=std::max(largestGateCloseStep,std::abs(gain-previousGateGain));
-      previousGateGain=gain;
-    }
-    for(int n=0;n<4000;++n)
-      reopenedGain=gateTransition.Process(0.20,48000.0,neutral);
-    Require(largestGateCloseStep<0.01 && reopenedGain>0.90,
-            "gate closes smoothly and reopens promptly without chatter");
   }
   {
     rydm::BandDynamics fastAttack, slowAttack;
