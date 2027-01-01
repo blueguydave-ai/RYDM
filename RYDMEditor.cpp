@@ -110,36 +110,70 @@ private:
   std::string BuildLog() const
   {
     if(!mStats) return "RYDM diagnostics unavailable.\r\n";
-    char log[2048];
-    std::snprintf(log,sizeof(log),
-      "RYDM TEMPORARY RUNTIME DIAGNOSTICS\r\n"
-      "=================================\r\n"
-      "HOST PROCESS MEMORY (shared DAW process, not plugin-only)\r\n"
-      "Private bytes: %.2f MB\r\nWorking set: %.2f MB\r\n"
-      "PLUGIN AUDIO CALLBACK\r\n"
-      "Current realtime load: %.3f%%\r\nPeak realtime load: %.3f%%\r\n"
-      "Sample rate: %.0f Hz\r\nBlock frames: %u\r\nInput channels: %u\r\nOutput channels: %u\r\n"
-      "Mode: %s\r\nInput block peak: %.2f dBFS\r\nOutput block peak: %.2f dBFS\r\n"
-      "Audio blocks processed: %llu\r\nNon-finite samples detected: %llu\r\n"
-      "Samples at/above -0.001 dBFS threshold: %llu\r\n"
-      "NOTES\r\n"
-      "Host memory includes FL Studio and all loaded plugins. This plugin does not currently intercept "
-      "the host allocator, so host memory cannot be attributed to RYDM alone. CPU load is measured "
-      "around RYDM's ProcessBlock callback and excludes other plugins and host overhead.\r\n",
-      mStats->privateMB.load(std::memory_order_relaxed),
-      mStats->workingSetMB.load(std::memory_order_relaxed),
-      mStats->cpuPercent.load(std::memory_order_relaxed),
-      mStats->cpuPeakPercent.load(std::memory_order_relaxed),
-      mStats->sampleRate.load(std::memory_order_relaxed),
-      mStats->blockFrames.load(std::memory_order_relaxed),
-      mStats->inputChannels.load(std::memory_order_relaxed),
-      mStats->outputChannels.load(std::memory_order_relaxed),
+    char log[8192];
+    int used=std::snprintf(log,sizeof(log),
+      "RYDM ENVELOPE SHAPER / RUNTIME DIAGNOSTICS\\r\\n"
+      "==========================================\\r\\n"
+      "HOST PROCESS MEMORY (shared DAW process, not plugin-only)\\r\\n"
+      "Private bytes: %.2f MB\\r\\nWorking set: %.2f MB\\r\\n"
+      "PLUGIN AUDIO CALLBACK\\r\\n"
+      "Current realtime load: %.3f%%\\r\\nPeak realtime load: %.3f%%\\r\\n"
+      "Sample rate: %.0f Hz | Block: %u frames | Inputs: %u | Outputs: %u\\r\\n"
+      "Mode: %s | Input peak: %.2f dBFS | Output peak: %.2f dBFS\\r\\n"
+      "Blocks: %llu | Non-finite samples: %llu | Near-ceiling samples: %llu\\r\\n"
+      "PROCESS SETTINGS\\r\\n"
+      "Low/Mid crossover: %.1f Hz | Mid/High crossover: %.1f Hz | Saturation: %.2f%%\\r\\n"
+      "Individual Sauce: %.2f dB | Bounce: %.2f%% | Tail: %.2f%%\\r\\n"
+      "INDIVIDUAL CURVE (last processed detector state)\\r\\n"
+      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\\r\\n"
+      "MASTER CURVE (last processed detector state)\\r\\n"
+      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\\r\\n",
+      mStats->privateMB.load(std::memory_order_relaxed),mStats->workingSetMB.load(std::memory_order_relaxed),
+      mStats->cpuPercent.load(std::memory_order_relaxed),mStats->cpuPeakPercent.load(std::memory_order_relaxed),
+      mStats->sampleRate.load(std::memory_order_relaxed),mStats->blockFrames.load(std::memory_order_relaxed),
+      mStats->inputChannels.load(std::memory_order_relaxed),mStats->outputChannels.load(std::memory_order_relaxed),
       mStats->mode.load(std::memory_order_relaxed)?"FULL TRACK":"INDIVIDUAL",
-      mStats->inputPeakDb.load(std::memory_order_relaxed),
-      mStats->outputPeakDb.load(std::memory_order_relaxed),
+      mStats->inputPeakDb.load(std::memory_order_relaxed),mStats->outputPeakDb.load(std::memory_order_relaxed),
       static_cast<unsigned long long>(mStats->audioBlocks.load(std::memory_order_relaxed)),
       static_cast<unsigned long long>(mStats->nonFiniteSamples.load(std::memory_order_relaxed)),
-      static_cast<unsigned long long>(mStats->overCeilingSamples.load(std::memory_order_relaxed)));
+      static_cast<unsigned long long>(mStats->overCeilingSamples.load(std::memory_order_relaxed)),
+      mStats->lowMidCrossoverHz.load(std::memory_order_relaxed),mStats->midHighCrossoverHz.load(std::memory_order_relaxed),
+      mStats->saturationPercent.load(std::memory_order_relaxed),mStats->sauceSettingDb.load(std::memory_order_relaxed),
+      mStats->bounceSetting.load(std::memory_order_relaxed),mStats->tailSetting.load(std::memory_order_relaxed),
+      mStats->individualDetectorDb.load(std::memory_order_relaxed),mStats->individualCurveInputDb.load(std::memory_order_relaxed),
+      mStats->individualCurveOutputDb.load(std::memory_order_relaxed),mStats->individualRequestedGainDb.load(std::memory_order_relaxed),
+      mStats->individualAppliedGainDb.load(std::memory_order_relaxed),
+      mStats->masterDetectorDb.load(std::memory_order_relaxed),mStats->masterCurveInputDb.load(std::memory_order_relaxed),
+      mStats->masterCurveOutputDb.load(std::memory_order_relaxed),mStats->masterRequestedGainDb.load(std::memory_order_relaxed),
+      mStats->masterAppliedGainDb.load(std::memory_order_relaxed));
+    for(int b=0;b<3 && used>0 && static_cast<size_t>(used)<sizeof(log);++b) {
+      const char* name=b==0?"LOW":(b==1?"MID":"HIGH");
+      const int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
+        "\\r\\n%s BAND ENVELOPE SHAPER\\r\\n"
+        "Input peak: %.6f (%.2f dBFS) | Post-shaper peak: %.6f\\r\\n"
+        "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\\r\\n"
+        "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\\r\\n"
+        "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\\r\\n"
+        "Band curve detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS\\r\\n"
+        "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\\r\\n",
+        name,mStats->bandInputPeak[b].load(std::memory_order_relaxed),
+        20.0f*std::log10(std::max(mStats->bandInputPeak[b].load(std::memory_order_relaxed),1.0e-9f)),
+        mStats->bandOutputPeak[b].load(std::memory_order_relaxed),
+        mStats->bandFastEnv[b].load(std::memory_order_relaxed),mStats->bandSlowEnv[b].load(std::memory_order_relaxed),
+        mStats->bandDetectedPeak[b].load(std::memory_order_relaxed),mStats->bandTransientMask[b].load(std::memory_order_relaxed),
+        mStats->bandThresholdWeight[b].load(std::memory_order_relaxed),
+        static_cast<unsigned long long>(mStats->bandTransientCount[b].load(std::memory_order_relaxed)),
+        mStats->bandSauceGain[b].load(std::memory_order_relaxed),mStats->bandReleaseGain[b].load(std::memory_order_relaxed),
+        mStats->bandTailMask[b].load(std::memory_order_relaxed),mStats->bandTailAgeMs[b].load(std::memory_order_relaxed),
+        mStats->bandTailActive[b].load(std::memory_order_relaxed),mStats->bandCurveDetectorDb[b].load(std::memory_order_relaxed),
+        mStats->bandCurveInputDb[b].load(std::memory_order_relaxed),mStats->bandCurveOutputDb[b].load(std::memory_order_relaxed),
+        mStats->bandCurveRequestedGainDb[b].load(std::memory_order_relaxed),mStats->bandCurveAppliedGainDb[b].load(std::memory_order_relaxed),
+        mStats->bandGateActive[b].load(std::memory_order_relaxed));
+      if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
+    }
+    if(used>0 && static_cast<size_t>(used)<sizeof(log))
+      std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
+        "\\r\\nNOTES\\r\\nHost memory is the DAW process, not plugin-only. The audio thread stores fixed-size atomic telemetry; text formatting and clipboard work happen on the UI thread. Envelope values are latest-block state; peaks and event counts are accumulated since reset. Raw audio samples are not written to the log.\\r\\n");
     return std::string(log);
   }
 
