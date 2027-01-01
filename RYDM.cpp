@@ -169,12 +169,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
 
+  // Meter ballistics are display-only: smooth both attack and release so
+  // the graph marker reads as a stable level envelope, never as audio roughness.
+  const float meterAttack=static_cast<float>(1.0-std::exp(-1.0/(0.035*sr)));
+  const float meterRelease=static_cast<float>(1.0-std::exp(-1.0/(0.180*sr)));
   auto updatePeak=[&](int index,double magnitude) {
-    const float levelDb=static_cast<float>(20.0*std::log10(std::max(magnitude,1.0e-12)));
-    float held=mCurvePeakDb[static_cast<size_t>(index)].load(std::memory_order_relaxed);
-    if(levelDb>=held) held=levelDb;
-    else if((mWaveDecimator%waveStride)==0u) held=std::max(levelDb,held-0.18f);
-    mCurvePeakDb[static_cast<size_t>(index)].store(held,std::memory_order_relaxed);
+    const float targetDb=static_cast<float>(20.0*std::log10(std::max(magnitude,1.0e-12)));
+    float displayed=mCurvePeakDb[static_cast<size_t>(index)].load(std::memory_order_relaxed);
+    const float coeff=targetDb>displayed?meterAttack:meterRelease;
+    displayed+=coeff*(targetDb-displayed);
+    mCurvePeakDb[static_cast<size_t>(index)].store(displayed,std::memory_order_relaxed);
   };
 
   for(int s=0;s<nFrames;++s) {
@@ -288,10 +292,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         std::abs(static_cast<double>(outputs[c][s])));
     }
     const float actualOutputDb=static_cast<float>(20.0*std::log10(std::max(actualOutputPeak,1.0e-12)));
-    float heldOutputDb=mOutputPeakDb.load(std::memory_order_relaxed);
-    if(actualOutputDb>=heldOutputDb) heldOutputDb=actualOutputDb;
-    else if((mWaveDecimator%waveStride)==0u) heldOutputDb=std::max(actualOutputDb,heldOutputDb-0.18f);
-    mOutputPeakDb.store(heldOutputDb,std::memory_order_relaxed);
+    float displayedOutputDb=mOutputPeakDb.load(std::memory_order_relaxed);
+    const float outputMeterCoeff=actualOutputDb>displayedOutputDb?meterAttack:meterRelease;
+    displayedOutputDb+=outputMeterCoeff*(actualOutputDb-displayedOutputDb);
+    mOutputPeakDb.store(displayedOutputDb,std::memory_order_relaxed);
 
     if((mWaveDecimator++ % waveStride)==0u) {
       const unsigned wi=mWaveWrite.load(std::memory_order_relaxed)%RYDMReactor::kSamples;
