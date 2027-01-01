@@ -164,7 +164,19 @@ public:
       const float py=plot.B-static_cast<float>(y)*height;
       // Filled area is deliberately below the transfer contour, never above it.
       g.FillRect(IColor(34,225,112,70),IRECT(previousX,std::max(previousY,py),px,plot.B));
-      g.DrawLine(kOrange,previousX,previousY,px,py,nullptr,1.8f);
+      // Colour is a shaping-severity warning, not an input-level meter.
+      // As the transfer departs farther from unity, the contour moves from
+      // the normal orange toward red. Quiet-axis values are excluded because
+      // their dB representation approaches negative infinity.
+      const double inputDb=rydm::TransferCurve::GraphToDb(x);
+      const double outputDb=rydm::TransferCurve::GraphToDb(y);
+      const double deviationDb=(x>0.015 && std::isfinite(inputDb) && std::isfinite(outputDb))
+        ? std::abs(inputDb-outputDb) : 0.0;
+      const double warning=Clamp01((deviationDb-2.0)/16.0);
+      const int red=static_cast<int>(225.0+30.0*warning);
+      const int green=static_cast<int>(112.0-70.0*warning);
+      const int blue=static_cast<int>(70.0-42.0*warning);
+      g.DrawLine(IColor(255,red,green,blue),previousX,previousY,px,py,nullptr,1.8f);
       previousX=px; previousY=py;
     }
     const float peakDb=mPeakDb?mPeakDb->load(std::memory_order_relaxed):-96.0f;
