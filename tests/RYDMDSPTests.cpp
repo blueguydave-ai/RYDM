@@ -401,6 +401,26 @@ int main()
       Require(std::abs(fastAttack.Process(1.5,48000.0,limiterLookingCurve,
                 0.1,100.0,true)-1.0)<1.0e-12,
               "a new transient clears previous-tail gain reduction before the hit");
+
+      // Exercise the real per-band onset detector feeding the compressor's
+      // one-way transient protection, rather than only injecting a test flag.
+      rydm::BandDynamics onsetDetector;
+      rydm::DynamicTransferCurve onsetCompressor;
+      const double onsetGain=onsetCompressor.Process(1.5,48000.0,
+        limiterLookingCurve,1.0,100.0,
+        (onsetDetector.Process(1.0,1.5,48000.0,0.0,0,0.0,1,0.0,1,
+                               -36.0,0.12,25.0,0.0),onsetDetector.TransientActive()));
+      Require(onsetDetector.TransientActive() && std::abs(onsetGain-1.0)<1.0e-12,
+              "the live band onset detector protects the first transient sample");
+      double tailGain=1.0;
+      for(int n=0;n<4800;++n) {
+        onsetDetector.Process(0.8,0.8,48000.0,0.0,0,0.0,1,0.0,1,
+                              -36.0,0.12,25.0,0.0);
+        tailGain=onsetCompressor.Process(0.8,48000.0,limiterLookingCurve,
+          1.0,100.0,onsetDetector.TransientActive());
+      }
+      Require(!onsetDetector.TransientActive() && tailGain<1.0,
+              "the compressor follows its transfer curve only after the transient decays");
     }
 
     rydm::DynamicTransferCurve processor;
