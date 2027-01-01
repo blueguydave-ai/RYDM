@@ -615,11 +615,11 @@ public:
     g.DrawLine(IColor(85,210,213,217),plot.L,plot.B,plot.R,plot.T,nullptr,1.f);
 
     const auto values=ReadValues();
-    const double firstY=rydm::TransferCurve::Evaluate(0.0,values.data());
+    const double firstY=rydm::TransferCurve::EvaluateCompressor(0.0,values.data());
     float previousX=plot.L,previousY=plot.B-static_cast<float>(firstY)*height;
     for(int i=1;i<=256;++i) {
       const double x=static_cast<double>(i)/256.0;
-      const double y=rydm::TransferCurve::Evaluate(x,values.data());
+      const double y=rydm::TransferCurve::EvaluateCompressor(x,values.data());
       const float px=plot.L+static_cast<float>(x)*width;
       const float py=plot.B-static_cast<float>(y)*height;
       // Filled area is deliberately below the transfer contour, never above it.
@@ -654,6 +654,8 @@ public:
 
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    for(int i=0;i<nodeCount;++i)
+      nodeY[i]=rydm::TransferCurve::EvaluateCompressor(nodeX[i],values.data());
     for(int i=0;i<nodeCount-1;++i) {
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const int curveType=static_cast<int>(std::round(values[14+i]));
@@ -710,6 +712,8 @@ public:
     const auto values=ReadValues();
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    for(int i=0;i<nodeCount;++i)
+      nodeY[i]=rydm::TransferCurve::EvaluateCompressor(nodeX[i],values.data());
     if(mod.R) {
       // Right-clicking a tension handle cycles the segment's curve type.
       int cycleSegment=-1;
@@ -786,6 +790,8 @@ public:
     const int point=mDragIndex;
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    for(int i=0;i<nodeCount;++i)
+      nodeY[i]=rydm::TransferCurve::EvaluateCompressor(nodeX[i],values.data());
     int orderedIndex=0;
     while(orderedIndex<nodeCount && nodeSlots[orderedIndex]!=point) ++orderedIndex;
     const double previousX=orderedIndex==0?0.0:nodeX[orderedIndex-1];
@@ -795,7 +801,9 @@ public:
     const double inputX=ClampRange((x-plot.L)/width,lower,upper);
     // Output points are intentionally not monotonic: downward bends are
     // required for gating/expansion and upward bends for compression.
-    const double outputY=Clamp01((plot.B-y)/height);
+    double outputY=Clamp01((plot.B-y)/height);
+    outputY=point==1?inputX:
+      rydm::TransferCurve::ConstrainCompressorOutput(inputX,outputY,values.data());
     const int pointParam=PointParameterIndex(point);
     SetValueFromUserInput(inputX,pointParam);
     SetValueFromUserInput(outputY,pointParam+1);
@@ -810,6 +818,8 @@ public:
     const auto values=ReadValues();
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);
+    for(int i=0;i<nodeCount;++i)
+      nodeY[i]=rydm::TransferCurve::EvaluateCompressor(nodeX[i],values.data());
 
     // Double-clicking an optional anchor removes exactly that anchor.
     int removeSlot=-1;
@@ -833,7 +843,8 @@ public:
     else if(values[8]<=1.0e-4) slot=4;
     if(slot>=0) {
       const double px=ClampRange((x-plot.L)/width,0.02,0.98);
-      const double py=Clamp01((plot.B-y)/height);
+      const double py=rydm::TransferCurve::ConstrainCompressorOutput(
+        px,Clamp01((plot.B-y)/height),values.data());
       const int pointParam=PointParameterIndex(slot);
       SetValueFromUserInput(px,pointParam);
       SetValueFromUserInput(py,pointParam+1);
