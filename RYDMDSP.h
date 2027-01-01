@@ -375,6 +375,19 @@ public:
     return SegmentValue(u,y[segment],y[segment+1],bend,curveType);
   }
 
+  static bool IsIdentity(const double* p)
+  {
+    static constexpr double identity[kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,1.0,
+      0.50,0.50,0.50,0.50,
+      0.0,0.0,0.0,0.0,
+      0.0,0.0,0.0,0.0
+    };
+    for(int i=0;i<kParameterCount;++i)
+      if(std::abs(p[i]-identity[i])>1.0e-9) return false;
+    return true;
+  }
+
   static bool IsFloorSegment(double input,const double* p)
   {
     double x[5]{},y[5]{}; int count=0;
