@@ -124,6 +124,11 @@ private:
       "PROCESS SETTINGS\r\n"
       "Low/Mid crossover: %.1f Hz | Mid/High crossover: %.1f Hz | Saturation: %.2f%%\r\n"
       "Individual Sauce: %.2f dB | Bounce: %.2f%% | Tail: %.2f%%\r\n"
+      "SAMPLED STAGE PROFILE (microseconds/sample | estimated realtime share)\r\n"
+      "Input + crossover split: %.4f us | %.2f%%\r\n"
+      "Band envelope + band curves: %.4f us | %.2f%%\r\n"
+      "Saturation + master/individual curve: %.4f us | %.2f%%\r\n"
+      "Limiter + output/meter/waveform: %.4f us | %.2f%%\r\n"
       "INDIVIDUAL CURVE (last processed detector state)\r\n"
       "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\r\n"
       "MASTER CURVE (last processed detector state)\r\n"
@@ -140,6 +145,10 @@ private:
       mStats->lowMidCrossoverHz.load(std::memory_order_relaxed),mStats->midHighCrossoverHz.load(std::memory_order_relaxed),
       mStats->saturationPercent.load(std::memory_order_relaxed),mStats->sauceSettingDb.load(std::memory_order_relaxed),
       mStats->bounceSetting.load(std::memory_order_relaxed),mStats->tailSetting.load(std::memory_order_relaxed),
+      mStats->stageUsPerSample[0].load(std::memory_order_relaxed),mStats->stageRealtimePercent[0].load(std::memory_order_relaxed),
+      mStats->stageUsPerSample[1].load(std::memory_order_relaxed),mStats->stageRealtimePercent[1].load(std::memory_order_relaxed),
+      mStats->stageUsPerSample[2].load(std::memory_order_relaxed),mStats->stageRealtimePercent[2].load(std::memory_order_relaxed),
+      mStats->stageUsPerSample[3].load(std::memory_order_relaxed),mStats->stageRealtimePercent[3].load(std::memory_order_relaxed),
       mStats->individualDetectorDb.load(std::memory_order_relaxed),mStats->individualCurveInputDb.load(std::memory_order_relaxed),
       mStats->individualCurveOutputDb.load(std::memory_order_relaxed),mStats->individualRequestedGainDb.load(std::memory_order_relaxed),
       mStats->individualAppliedGainDb.load(std::memory_order_relaxed),
