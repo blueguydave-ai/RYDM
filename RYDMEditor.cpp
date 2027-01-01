@@ -651,6 +651,11 @@ public:
                IRECT(plot.L+3.f,plot.T+2.f,plot.L+105.f,plot.T+14.f));
     g.DrawText(IText(8.f,kOrange,"Roboto-Regular",EAlign::Far),outputText,
                IRECT(plot.R-105.f,plot.T+2.f,plot.R-3.f,plot.T+14.f));
+    const double thresholdDb=rydm::TransferCurve::GraphToDb(values[2]);
+    const bool aboveThreshold=peakDb>thresholdDb;
+    char thresholdText[64];
+    std::snprintf(thresholdText,sizeof(thresholdText),"THR %+.1f dB  %s",thresholdDb,aboveThreshold?"ABOVE":"BELOW THRESHOLD");
+    g.DrawText(IText(7.f,aboveThreshold?kOrange:kMuted,"Roboto-Regular",EAlign::Center),thresholdText,IRECT(plot.L+108.f,plot.T+2.f,plot.R-108.f,plot.T+14.f));
 
     double nodeX[5]{},nodeY[5]{}; int nodeCount=0; int nodeSlots[5]{};
     rydm::TransferCurve::GetPoints(values.data(),nodeX,nodeY,nodeCount,nodeSlots);

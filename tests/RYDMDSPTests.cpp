@@ -268,6 +268,18 @@ int main()
       0.0,0.0,0.50,0.10,1.0,1.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
+    const double defaultThreshold=rydm::TransferCurve::DbToGraph(-36.0);
+    double thresholdCurve[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,defaultThreshold,defaultThreshold,1.0,defaultThreshold,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
+    };
+    const double belowThreshold=rydm::TransferCurve::DbToGraph(-42.0);
+    const double aboveThreshold=rydm::TransferCurve::DbToGraph(-24.0);
+    Require(std::abs(rydm::TransferCurve::GraphToDb(defaultThreshold)+36.0)<1.0e-8 &&
+            std::abs(rydm::TransferCurve::EvaluateCompressor(belowThreshold,thresholdCurve)-belowThreshold)<1.0e-9 &&
+            rydm::TransferCurve::EvaluateCompressor(aboveThreshold,thresholdCurve)<aboveThreshold,
+            "a -36 dB default threshold stays transparent below threshold and compresses above it");
+
     const double quietX=0.25,loudX=0.85;
     const double compressedQuiet=rydm::TransferCurve::Evaluate(quietX,compressed);
     const double compressedLoud=rydm::TransferCurve::Evaluate(loudX,compressed);
