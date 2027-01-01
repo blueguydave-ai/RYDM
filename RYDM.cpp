@@ -220,6 +220,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
   double blockInputPeak=0.0,blockOutputPeak=0.0;
   uint64_t blockNonFinite=0,blockOverCeiling=0;
+  double stageNs[4]={}; uint64_t profiledSamples=0;
   mDiagnostics.sampleRate.store(static_cast<float>(sr),std::memory_order_relaxed);
   mDiagnostics.blockFrames.store(static_cast<unsigned>(nFrames),std::memory_order_relaxed);
   mDiagnostics.inputChannels.store(static_cast<unsigned>(nInChans),std::memory_order_relaxed);
@@ -238,6 +239,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   };
 
   for(int s=0;s<nFrames;++s) {
+    // Sample one frame in every 1024 for low-overhead stage profiling.
+    const bool profileSample=(s&1023)==0;
+    auto stageStart=std::chrono::steady_clock::time_point{};
+    if(profileSample) stageStart=std::chrono::steady_clock::now();
     for(int p=0;p<kNumParams;++p) {
       // Crossover controls were smoothed once per block above.
       if(p==kLowMidCrossover || p==kMidHighCrossover) continue;
@@ -286,6 +291,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       else { bandR[0]=low;bandR[1]=mid;bandR[2]=high; }
     }
     if(nOutChans==1) { bandR[0]=bandL[0];bandR[1]=bandL[1];bandR[2]=bandL[2]; }
+    if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[0]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
 
     double linked[3]={};
     for(int b=0;b<3;++b) { linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b])); bandInputPeak[b]=std::max(bandInputPeak[b],linked[b]); }
@@ -326,6 +332,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         gains[b]=1.0;
       }
     }
+    if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[1]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
     for(int c=0;c<nOutChans;++c) {
       const double low=(c==0?bandL[0]:bandR[0])*gains[0];
       const double mid=(c==0?bandL[1]:bandR[1])*gains[1];
@@ -350,6 +357,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const double masterGain=mMasterCurve.Process(linkedWet,sr,masterCurve);
     const double overallGain=fullTrack?masterGain:individualGain;
     for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
+    if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[2]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     // Measure the exact sample values handed to the host (after conversion
     // to the plugin's output sample type), not the higher-precision temporary.
@@ -375,8 +383,14 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       mOutputWave[wi].store(static_cast<float>(limited[0]),std::memory_order_relaxed);
       mWaveWrite.store(wi+1,std::memory_order_relaxed);
     }
+    if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[3]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); ++profiledSamples; }
   }
 
+  if(profiledSamples>0) for(int stage=0;stage<4;++stage) {
+    const float us=static_cast<float>(stageNs[stage]/static_cast<double>(profiledSamples)/1000.0);
+    mDiagnostics.stageUsPerSample[stage].store(us,std::memory_order_relaxed);
+    mDiagnostics.stageRealtimePercent[stage].store(static_cast<float>(100.0*us*sr/1000000.0),std::memory_order_relaxed);
+  }
   mDiagnostics.mode.store(mSmooth[kMode]>=0.5?1u:0u,std::memory_order_relaxed);
   mDiagnostics.lowMidCrossoverHz.store(static_cast<float>(lowMidHz),std::memory_order_relaxed);
   mDiagnostics.midHighCrossoverHz.store(static_cast<float>(midHighHz),std::memory_order_relaxed);
