@@ -477,7 +477,7 @@ private:
     // at the requested crossover frequency.
     const double w=2.0*3.14159265358979323846*frequency/sampleRate;
     const double t=std::pow(2.0,0.25)-1.0;
-    const double k=2.0*t*(1.0-std::cos(w));
+    const double k=2.0*(1.0-std::cos(w))/t;
     return Clamp(0.5*(std::sqrt(k*k+4.0*k)-k),0.000001,0.999999);
   }
 
