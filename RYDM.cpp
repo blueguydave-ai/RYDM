@@ -424,7 +424,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       preLimiterPeak=std::max(preLimiterPeak,std::abs(delayedWet[c]));
     }
     if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[2]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
-    mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);\n    blockLimiterMinGain=std::min(blockLimiterMinGain,mLimiter.Gain());
+    mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
+    blockLimiterMinGain=std::min(blockLimiterMinGain,mLimiter.Gain());
     // Measure the exact sample values handed to the host (after conversion
     // to the plugin's output sample type), not the higher-precision temporary.
     double actualOutputPeak=0.0;
