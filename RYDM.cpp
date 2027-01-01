@@ -384,6 +384,19 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   mDiagnostics.sauceSettingDb.store(static_cast<float>(mSmooth[kSauce]),std::memory_order_relaxed);
   mDiagnostics.bounceSetting.store(static_cast<float>(mSmooth[kBounce]),std::memory_order_relaxed);
   mDiagnostics.tailSetting.store(static_cast<float>(mSmooth[kTail]),std::memory_order_relaxed);
+  const int thresholdInputParams[3]={kLowThreshold,kMidThreshold,kHighThreshold};
+  for(int b=0;b<3;++b) {
+    const int p=bandStarts[b];
+    const int indices[7]={p,p+1,p+2,p+3,p+4,p+5,thresholdInputParams[b]};
+    for(int v=0;v<7;++v) mDiagnostics.bandControlInputs[b][v].store(
+      static_cast<float>(mSmooth[indices[v]]),std::memory_order_relaxed);
+  }
+  for(int bank=0;bank<5;++bank) {
+    double curveValues[18]{};
+    readCurve(bank,curveValues);
+    for(int v=0;v<18;++v) mDiagnostics.curveControlInputs[bank][v].store(
+      static_cast<float>(curveValues[v]),std::memory_order_relaxed);
+  }
   for(int b=0;b<3;++b) {
     const auto& d=mBandDynamics[b]; const auto& c=mBandCurve[b];
     mDiagnostics.bandInputPeak[b].store(static_cast<float>(bandInputPeak[b]),std::memory_order_relaxed);
