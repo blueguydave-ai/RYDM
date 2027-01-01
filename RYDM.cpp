@@ -85,10 +85,10 @@ RYDM::RYDM(const InstanceInfo& info)
       const std::string name=std::string(curveNames[c])+" "+curveFields[p];
       GetParam(curveStarts[c]+p)->InitDouble(name.c_str(),curveDefaults[p],0.0,1.0,0.001);
     }
-    GetParam(curveExtraStarts[c])->InitDouble((std::string(curveNames[c])+" Point 4 Input").c_str(),0.0,0.0,1.0,0.001);
-    GetParam(curveExtraStarts[c]+1)->InitDouble((std::string(curveNames[c])+" Point 4 Output").c_str(),0.0,0.0,1.0,0.001);
-    GetParam(curveExtraStarts[c]+2)->InitDouble((std::string(curveNames[c])+" Point 5 Input").c_str(),0.0,0.0,1.0,0.001);
-    GetParam(curveExtraStarts[c]+3)->InitDouble((std::string(curveNames[c])+" Point 5 Output").c_str(),0.0,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c])->InitDouble((std::string(curveNames[c])+" Point 4 Input").c_str(),0.78,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+1)->InitDouble((std::string(curveNames[c])+" Point 4 Output").c_str(),0.78,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+2)->InitDouble((std::string(curveNames[c])+" Point 5 Input").c_str(),0.90,0.0,1.0,0.001);
+    GetParam(curveExtraStarts[c]+3)->InitDouble((std::string(curveNames[c])+" Point 5 Output").c_str(),0.90,0.0,1.0,0.001);
     for(int segment=0;segment<4;++segment) {
       const std::string typeName=std::string(curveNames[c])+" Segment "+
         std::to_string(segment+1)+" Type";

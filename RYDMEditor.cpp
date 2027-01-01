@@ -390,7 +390,7 @@ public:
     // The panel animates below the button. Its full extent must be part of
     // this control's draw rect so iPlug invalidates and repaints the old
     // child-control positions when the controls slide or become hidden.
-    SetRECT(IRECT(bounds.L,bounds.T,bounds.R,bounds.B+122.f));
+    SetRECT(IRECT(bounds.L,bounds.T,bounds.R,bounds.B+86.f));
     SetTargetRECT(bounds); // Keep mouse hit-testing limited to the button.
   }
 
@@ -418,7 +418,7 @@ public:
   void Draw(IGraphics& g) override
   {
     const float panelTop=mButtonRECT.B+2.f;
-    const IRECT panel(mButtonRECT.L,panelTop,mButtonRECT.R,panelTop+120.f*mProgress);
+    const IRECT panel(mButtonRECT.L,panelTop,mButtonRECT.R,panelTop+84.f*mProgress);
     if(mProgress>0.001f) {
       g.FillRect(IColor(static_cast<int>(88.f*mProgress),25,27,30),panel);
       g.DrawRect(IColor(static_cast<int>(80.f*mProgress),190,82,43),panel,nullptr,1.f);
@@ -591,7 +591,7 @@ public:
                      typeParameterBase+2,typeParameterBase+3}),
     mLabel(label?label:"COMPRESSION TRANSFER"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag anchors to set input/output levels. Double-click an optional point to delete it, or double-click empty graph space to add one. Drag a segment handle to bend it; right-click a handle to cycle curve types. The curve maps detected input level to output level.");
+    SetTooltip("Drag the threshold point horizontally. Drag other anchors to shape input/output levels. Drag the larger orange segment handles to bend the curve (wide ±4 range); right-click a handle to cycle curve types. Double-click empty graph space to add an anchor; double-click an optional anchor to remove it.");
   }
 
   void Draw(IGraphics& g) override
@@ -604,7 +604,7 @@ public:
     const float width=plot.R-plot.L,height=plot.B-plot.T;
     if(width<8.f||height<8.f) return;
 
-    static constexpr double dbTicks[4]={-36.0,-18.0,-9.0,0.0};
+    static constexpr double dbTicks[6]={-36.0,-18.0,-9.0,0.0,9.0,18.0};
     for(double db:dbTicks) {
       const float p=static_cast<float>(rydm::TransferCurve::DbToGraph(db));
       const float x=plot.L+width*p;
@@ -660,13 +660,15 @@ public:
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const int curveType=static_cast<int>(std::round(values[14+i]));
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
+        0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
       const float hx=plot.L+static_cast<float>(midX)*width;
       const float hy=plot.B-static_cast<float>(midY)*height;
       const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
       g.DrawLine(IColor(145,190,82,43),hx,hy,hx,linearY,nullptr,0.8f);
-      g.FillCircle(IColor(245,28,30,33),hx,hy,4.1f);
-      g.DrawCircle(IColor(255,225,129,91),hx,hy,4.1f,nullptr,1.1f);
+      g.FillCircle(IColor(245,28,30,33),hx,hy,6.2f);
+      g.DrawCircle(IColor(255,245,151,104),hx,hy,6.2f,nullptr,1.5f);
+      g.DrawLine(IColor(210,245,151,104),hx-3.0f,hy,hx+3.0f,hy,nullptr,0.9f);
+      g.DrawLine(IColor(210,245,151,104),hx,hy-3.0f,hx,hy+3.0f,nullptr,0.9f);
       if(curveType!=0) {
         static const char* typeLabels[5]={"SINGLE","DOUBLE","HOLD","STAIRS","SMOOTH STAIRS"};
         g.DrawText(IText(6.f,kOrange,"Roboto-Regular",EAlign::Center),
@@ -683,9 +685,9 @@ public:
         g.DrawText(IText(7.f,kOrange,"Roboto-Regular"),"THRESHOLD",
                    IRECT(px+7.f,py-15.f,px+72.f,py-5.f));
     }
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+9 dB OUT",
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular"),"+18 dB OUT",
                IRECT(plot.L,plot.T-1.f,plot.L+58.f,plot.T+9.f));
-    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"+9 dB IN",
+    g.DrawText(IText(7.f,kMuted,"Roboto-Regular",EAlign::Far),"+18 dB IN",
                IRECT(plot.R-48.f,plot.B-9.f,plot.R,plot.B+1.f));
     for(double db:dbTicks) {
       const float p=static_cast<float>(rydm::TransferCurve::DbToGraph(db));
@@ -755,21 +757,26 @@ public:
       mDragKind=0;
       return;
     }
-    double best=18.0*18.0;
+    // Anchor hit-testing takes priority near a node. Otherwise use a generous
+    // handle hit-area so curve shaping is easy at normal plugin scale.
+    double bestPoint=14.0*14.0;
     mDragKind=0;
     for(int i=0;i<nodeCount;++i) {
       const double px=plot.L+nodeX[i]*width,py=plot.B-nodeY[i]*height;
       const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
-      if(d2<best) { best=d2; mDragKind=1; mDragIndex=nodeSlots[i]; }
+      if(d2<bestPoint) { bestPoint=d2; mDragKind=1; mDragIndex=nodeSlots[i]; }
     }
-    for(int i=0;i<nodeCount-1;++i) {
-      const double midX=0.5*(nodeX[i]+nodeX[i+1]);
-      const int curveType=static_cast<int>(std::round(values[14+i]));
-      const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
-      const double px=plot.L+midX*width,py=plot.B-midY*height;
-      const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
-      if(d2<best) { best=d2; mDragKind=2; mDragIndex=i; }
+    if(mDragKind==0) {
+      double bestHandle=30.0*30.0;
+      for(int i=0;i<nodeCount-1;++i) {
+        const double midX=0.5*(nodeX[i]+nodeX[i+1]);
+        const int curveType=static_cast<int>(std::round(values[14+i]));
+        const double midY=rydm::TransferCurve::SegmentValue(
+          0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
+        const double px=plot.L+midX*width,py=plot.B-midY*height;
+        const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
+        if(d2<bestHandle) { bestHandle=d2; mDragKind=2; mDragIndex=i; }
+      }
     }
     mMouseDownY=y;
     mInitialValue=mDragKind==2?values[10+mDragIndex]:0.0;
@@ -1074,7 +1081,7 @@ void AttachEditor(IGraphics& g,
               IRECT(left,565.f,left+54.f,642.f),fullTrackControls);
     }
     auto* expander = new BandExpander(
-      IRECT(x+4.f,646.f,x+180.f,674.f),band,
+      IRECT(x+4.f,640.f,x+180.f,666.f),band,
       [expanders](int active) {
         for(int other=0;other<3;++other)
           if(other!=active && (*expanders)[other]) (*expanders)[other]->Collapse();
@@ -1096,16 +1103,16 @@ void AttachEditor(IGraphics& g,
     // opened with the clearly labelled "ADSR + SHAPES" row beneath each band.
     const char* adsrNames[3]={"ATTACK","RELEASE","SUSTAIN"};
     for(int a=0;a<3;++a) {
-      const IRECT knobRect(x+2.f+a*59.f,685.f,x+56.f+a*59.f,733.f);
+      const IRECT knobRect(x+2.f+a*59.f,670.f,x+56.f+a*59.f,706.f);
       auto* knob=new IVKnobControl(knobRect,adsrParams[a],adsrNames[a],KnobStyle(),false,false);
       g.AttachControl(knob);
       expander->AddAdvancedControl(knob,knobRect);
     }
     // Full-width, clearly separated response choices replace the cramped
     // three-way tabs. Each row names the control it belongs to.
-    addAdvancedShape(starts[band]+1,IRECT(x+4.f,735.f,x+180.f,754.f),"SAUCE");
-    addAdvancedShape(starts[band]+3,IRECT(x+4.f,756.f,x+180.f,775.f),"BOUNCE");
-    addAdvancedShape(starts[band]+5,IRECT(x+4.f,777.f,x+180.f,796.f),"TAIL");
+    addAdvancedShape(starts[band]+1,IRECT(x+4.f,708.f,x+180.f,721.f),"SAUCE");
+    addAdvancedShape(starts[band]+3,IRECT(x+4.f,723.f,x+180.f,736.f),"BOUNCE");
+    addAdvancedShape(starts[band]+5,IRECT(x+4.f,738.f,x+180.f,751.f),"TAIL");
   }
 
   // Individual Track is the default parameter state; hide the inactive bank

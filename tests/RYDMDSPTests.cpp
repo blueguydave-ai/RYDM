@@ -294,8 +294,8 @@ int main()
             "segment bend handles change convex/concave contour");
     // Double Curve tension must move the S-curve pivot in opposite
     // directions; the prior abs(bend) implementation ignored direction.
-    const double doubleUp=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,0.8,1);
-    const double doubleDown=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,-0.8,1);
+    const double doubleUp=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,3.2,1);
+    const double doubleDown=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,-3.2,1);
     Require(std::abs(doubleUp-doubleDown)>0.02,
             "Double Curve tension responds directionally");
     Require(std::abs(rydm::TransferCurve::SegmentValue(0.0,0.2,0.8,0.8,1)-0.2)<1.0e-12 &&
@@ -372,8 +372,8 @@ int main()
         1.0,limiterLookingCurve);
       const double outputDb=rydm::TransferCurve::GraphToDb(limitedLookingOutput);
       Require(outputDb>0.0 && outputDb<9.0 &&
-              std::abs(outputDb-1.125)<1.0e-6,
-              "flat user curve is bounded to finite 8:1 compression, not limiting");
+              std::abs(outputDb-0.5625)<1.0e-6,
+              "flat user curve is bounded to finite 32:1 compression, not limiting");
       Require(rydm::TransferCurve::EvaluateCompressor(1.0,limiterLookingCurve)<1.0,
               "compressor curve reduces output without acting as a volume boost");
 

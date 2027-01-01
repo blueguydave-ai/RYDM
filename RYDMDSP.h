@@ -279,11 +279,11 @@ public:
     for(int i=0;i<4;++i) dsp[14+i]=controls[14+i];
   }
   // The graph coordinate is a companded amplitude axis: p=0 is exact silence
-  // (-infinity dB), p=2/3 is unity (0 dB), and p=1 is +9 dB. This retains the
-  // old default anchor positions while giving quiet levels more usable space.
-  static constexpr double kMaxDb = 9.0;
-  static constexpr double kMaxGain = 2.8183829312644537;
-  static constexpr double kGraphGamma = 2.555493114270407;
+  // (-infinity dB), p=2/3 is unity (0 dB), and p=1 is +18 dB. The wider
+  // headroom keeps the unity anchor position while expanding editable range.
+  static constexpr double kMaxDb = 18.0;
+  static constexpr double kMaxGain = 7.943282347242816;
+  static constexpr double kGraphGamma = 5.110986228540816;
 
   static double DbToGraph(double db)
   {
@@ -324,7 +324,7 @@ public:
   static double SegmentValue(double u,double y0,double y1,double bend,int curveType=0)
   {
     u=Clamp(u,0.0,1.0);
-    bend=Clamp(bend,-1.0,1.0);
+    bend=Clamp(bend,-4.0,4.0);
     if(u<=0.0) return Clamp(y0,0.0,1.0);
     if(u>=1.0) return Clamp(y1,0.0,1.0);
 
@@ -389,7 +389,7 @@ public:
 
   // Compressor-only transfer: below P2 (the threshold anchor), output is
   // unity. Above it, the editable curve controls gain reduction, but output
-  // can never exceed input and the maximum ratio is finite (8:1), never a
+  // can never exceed input and the maximum ratio is finite (32:1), never a
   // horizontal limiter ceiling.
   static double ConstrainCompressorOutput(double input,double output,const double* p)
   {
@@ -400,7 +400,7 @@ public:
     if(!std::isfinite(inputDb) || inputDb<=thresholdDb)
       return inputPos;
     const double rawOutputDb=GraphToDb(Clamp(output,0.0,1.0));
-    const double minimumOutputDb=thresholdDb+(inputDb-thresholdDb)/8.0;
+    const double minimumOutputDb=thresholdDb+(inputDb-thresholdDb)/32.0;
     return DbToGraph(Clamp(rawOutputDb,minimumOutputDb,inputDb));
   }
 
