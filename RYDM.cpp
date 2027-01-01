@@ -217,7 +217,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     for(int i=0;i<4;++i) values[14+i]=mSmooth[curveTypeStarts[bank]+i];
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
-  double bandL[3]={},bandR[3]={};
+  double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
   double blockInputPeak=0.0,blockOutputPeak=0.0;
   uint64_t blockNonFinite=0,blockOverCeiling=0;
   mDiagnostics.sampleRate.store(static_cast<float>(sr),std::memory_order_relaxed);
@@ -288,7 +288,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     if(nOutChans==1) { bandR[0]=bandL[0];bandR[1]=bandL[1];bandR[2]=bandL[2]; }
 
     double linked[3]={};
-    for(int b=0;b<3;++b) linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b]));
+    for(int b=0;b<3;++b) { linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b])); bandInputPeak[b]=std::max(bandInputPeak[b],linked[b]); }
     double gains[3]={1.0,1.0,1.0};
     for(int b=0;b<3;++b) {
       double sauce,bounce,tail,thresholdDb; int sauceShape,bounceShape,tailShape;
@@ -317,6 +317,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       double curveParams[rydm::TransferCurve::kParameterCount]{};
       readCurve(2+b,curveParams);
       const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
+      bandOutputPeak[b]=std::max(bandOutputPeak[b],processedLinked*curveGain);
 
       if(fullTrack && selected) {
         updatePeak(2+b,processedLinked);
@@ -377,6 +378,46 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   }
 
   mDiagnostics.mode.store(mSmooth[kMode]>=0.5?1u:0u,std::memory_order_relaxed);
+  mDiagnostics.lowMidCrossoverHz.store(static_cast<float>(lowMidHz),std::memory_order_relaxed);
+  mDiagnostics.midHighCrossoverHz.store(static_cast<float>(midHighHz),std::memory_order_relaxed);
+  mDiagnostics.saturationPercent.store(static_cast<float>(mSmooth[kSaturation]),std::memory_order_relaxed);
+  mDiagnostics.sauceSettingDb.store(static_cast<float>(mSmooth[kSauce]),std::memory_order_relaxed);
+  mDiagnostics.bounceSetting.store(static_cast<float>(mSmooth[kBounce]),std::memory_order_relaxed);
+  mDiagnostics.tailSetting.store(static_cast<float>(mSmooth[kTail]),std::memory_order_relaxed);
+  for(int b=0;b<3;++b) {
+    const auto& d=mBandDynamics[b]; const auto& c=mBandCurve[b];
+    mDiagnostics.bandInputPeak[b].store(static_cast<float>(bandInputPeak[b]),std::memory_order_relaxed);
+    mDiagnostics.bandOutputPeak[b].store(static_cast<float>(bandOutputPeak[b]),std::memory_order_relaxed);
+    mDiagnostics.bandFastEnv[b].store(static_cast<float>(d.FastEnvelope()),std::memory_order_relaxed);
+    mDiagnostics.bandSlowEnv[b].store(static_cast<float>(d.SlowEnvelope()),std::memory_order_relaxed);
+    mDiagnostics.bandDetectedPeak[b].store(static_cast<float>(d.DetectedPeak()),std::memory_order_relaxed);
+    mDiagnostics.bandTransientMask[b].store(static_cast<float>(d.TransientMask()),std::memory_order_relaxed);
+    mDiagnostics.bandThresholdWeight[b].store(static_cast<float>(d.ThresholdWeight()),std::memory_order_relaxed);
+    mDiagnostics.bandSauceGain[b].store(static_cast<float>(d.SauceGain()),std::memory_order_relaxed);
+    mDiagnostics.bandReleaseGain[b].store(static_cast<float>(d.TailGain()),std::memory_order_relaxed);
+    mDiagnostics.bandTailMask[b].store(static_cast<float>(d.TailMask()),std::memory_order_relaxed);
+    mDiagnostics.bandTailAgeMs[b].store(static_cast<float>(1000.0*d.TailAgeSamples()/sr),std::memory_order_relaxed);
+    mDiagnostics.bandCurveDetectorDb[b].store(static_cast<float>(c.DetectorLevelDb()),std::memory_order_relaxed);
+    mDiagnostics.bandCurveInputDb[b].store(static_cast<float>(rydm::TransferCurve::GraphToDb(c.CurveInputPosition())),std::memory_order_relaxed);
+    mDiagnostics.bandCurveOutputDb[b].store(static_cast<float>(rydm::TransferCurve::GraphToDb(c.CurveOutputPosition())),std::memory_order_relaxed);
+    mDiagnostics.bandCurveRequestedGainDb[b].store(static_cast<float>(c.RequestedGainDb()),std::memory_order_relaxed);
+    mDiagnostics.bandCurveAppliedGainDb[b].store(static_cast<float>(c.AppliedGainDb()),std::memory_order_relaxed);
+    mDiagnostics.bandTransientCount[b].store(d.TransientCount(),std::memory_order_relaxed);
+    mDiagnostics.bandTailActive[b].store(d.TailActive()?1u:0u,std::memory_order_relaxed);
+    mDiagnostics.bandGateActive[b].store(c.GateActive()?1u:0u,std::memory_order_relaxed);
+  }
+  auto storeCurve=[&](const rydm::DynamicTransferCurve& c,std::atomic<float>& detector,
+    std::atomic<float>& input,std::atomic<float>& output,std::atomic<float>& requested,std::atomic<float>& applied) {
+    detector.store(static_cast<float>(c.DetectorLevelDb()),std::memory_order_relaxed);
+    input.store(static_cast<float>(rydm::TransferCurve::GraphToDb(c.CurveInputPosition())),std::memory_order_relaxed);
+    output.store(static_cast<float>(rydm::TransferCurve::GraphToDb(c.CurveOutputPosition())),std::memory_order_relaxed);
+    requested.store(static_cast<float>(c.RequestedGainDb()),std::memory_order_relaxed);
+    applied.store(static_cast<float>(c.AppliedGainDb()),std::memory_order_relaxed);
+  };
+  storeCurve(mIndividualCurve,mDiagnostics.individualDetectorDb,mDiagnostics.individualCurveInputDb,
+    mDiagnostics.individualCurveOutputDb,mDiagnostics.individualRequestedGainDb,mDiagnostics.individualAppliedGainDb);
+  storeCurve(mMasterCurve,mDiagnostics.masterDetectorDb,mDiagnostics.masterCurveInputDb,
+    mDiagnostics.masterCurveOutputDb,mDiagnostics.masterRequestedGainDb,mDiagnostics.masterAppliedGainDb);
   mDiagnostics.inputPeakDb.store(static_cast<float>(
     20.0*std::log10(std::max(blockInputPeak,1.0e-12))),std::memory_order_relaxed);
   mDiagnostics.outputPeakDb.store(static_cast<float>(
