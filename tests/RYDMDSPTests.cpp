@@ -406,10 +406,10 @@ int main()
       // one-way transient protection, rather than only injecting a test flag.
       rydm::BandDynamics onsetDetector;
       rydm::DynamicTransferCurve onsetCompressor;
+      onsetDetector.Process(1.0,1.5,48000.0,0.0,0,0.0,1,0.0,1,
+                            -36.0,0.12,25.0,0.0);
       const double onsetGain=onsetCompressor.Process(1.5,48000.0,
-        limiterLookingCurve,1.0,100.0,
-        (onsetDetector.Process(1.0,1.5,48000.0,0.0,0,0.0,1,0.0,1,
-                               -36.0,0.12,25.0,0.0),onsetDetector.TransientActive()));
+        limiterLookingCurve,1.0,100.0,onsetDetector.TransientActive());
       Require(onsetDetector.TransientActive() && std::abs(onsetGain-1.0)<1.0e-12,
               "the live band onset detector protects the first transient sample");
       double tailGain=1.0;
