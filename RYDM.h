@@ -50,6 +50,7 @@ struct RYDMDiagnostics
   std::atomic<float> stageUsPerSample[4] {}, stageRealtimePercent[4] {};
   std::atomic<float> saturationInputPeakDb {-96.f}, saturationOutputPeakDb {-96.f};
   std::atomic<float> preLimiterPeakDb {-96.f}, postLimiterPeakDb {-96.f};
+  std::atomic<float> limiterMinGain {1.f}, limiterGainReductionDb {};
   std::atomic<float> blockPeakDeltaDb {}, callbackDurationUs {}, callbackPeakDurationUs {};
   std::atomic<uint64_t> overBudgetBlocks {};
   // [band][Sauce, Sauce shape, Bounce, Bounce shape, Tail, Tail shape, threshold]
@@ -125,7 +126,7 @@ private:
   rydm::DynamicTransferCurve mBandCurve[3];
   rydm::DynamicTransferCurve mIndividualCurve;
   rydm::DynamicTransferCurve mMasterCurve;
-  RYDMChilliOversampler mOversampler;
+  RYDMChilliSaturator mSaturator;
   RYDMLookaheadLimiter mLimiter;
 
   std::array<std::atomic<float>, RYDMReactor::kSamples> mInputWave {};
