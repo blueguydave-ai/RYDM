@@ -9,7 +9,9 @@
 #include <string>
 #include <chrono>
 #ifdef _WIN32
-  #define NOMINMAX
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
   #include <windows.h>
   #include <psapi.h>
   #pragma comment(lib, "Psapi.lib")
@@ -358,7 +360,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     }
   }
 
-  mDiagnostics.mode.store(fullTrack?1u:0u,std::memory_order_relaxed);
+  mDiagnostics.mode.store(mSmooth[kMode]>=0.5?1u:0u,std::memory_order_relaxed);
   mDiagnostics.inputPeakDb.store(static_cast<float>(
     20.0*std::log10(std::max(blockInputPeak,1.0e-12))),std::memory_order_relaxed);
   mDiagnostics.outputPeakDb.store(static_cast<float>(
