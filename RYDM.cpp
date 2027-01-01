@@ -7,6 +7,13 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <chrono>
+#ifdef _WIN32
+  #define NOMINMAX
+  #include <windows.h>
+  #include <psapi.h>
+  #pragma comment(lib, "Psapi.lib")
+#endif
 
 namespace {
 inline double ClampValue(double x,double lo,double hi) { return std::max(lo,std::min(hi,x)); }
@@ -110,6 +117,26 @@ void RYDM::OnReset()
 void RYDM::OnIdle()
 {
 #if IPLUG_EDITOR
+  // Host-process memory is sampled on the UI thread only (never in the audio callback).
+  const auto memoryNow=std::chrono::steady_clock::now();
+  if(mLastMemorySample.time_since_epoch().count()==0 ||
+     memoryNow-mLastMemorySample>=std::chrono::seconds(1)) {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX memoryInfo{};
+    memoryInfo.cb=sizeof(memoryInfo);
+    if(GetProcessMemoryInfo(GetCurrentProcess(),
+       reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memoryInfo),sizeof(memoryInfo))) {
+      constexpr double kBytesPerMB=1024.0*1024.0;
+      mDiagnostics.workingSetMB.store(
+        static_cast<float>(static_cast<double>(memoryInfo.WorkingSetSize)/kBytesPerMB),
+        std::memory_order_relaxed);
+      mDiagnostics.privateMB.store(
+        static_cast<float>(static_cast<double>(memoryInfo.PrivateUsage)/kBytesPerMB),
+        std::memory_order_relaxed);
+    }
+#endif
+    mLastMemorySample=memoryNow;
+  }
   // IGraphics owns the controls. Once its window closes, all stored control
   // pointers are invalid and must never be dereferenced.
   if(!GetUI()) {
@@ -137,6 +164,7 @@ void RYDM::OnIdle()
 #if IPLUG_DSP
 void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
 {
+  const auto blockStart=std::chrono::steady_clock::now();
   const int nInChans=std::min(NInChansConnected(),2);
   const int nOutChans=std::min(NOutChansConnected(),2);
   const double sr=GetSampleRate();
@@ -171,6 +199,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={};
+  double blockInputPeak=0.0,blockOutputPeak=0.0;
+  uint64_t blockNonFinite=0,blockOverCeiling=0;
+  mDiagnostics.sampleRate.store(static_cast<float>(sr),std::memory_order_relaxed);
+  mDiagnostics.blockFrames.store(static_cast<unsigned>(nFrames),std::memory_order_relaxed);
+  mDiagnostics.inputChannels.store(static_cast<unsigned>(nInChans),std::memory_order_relaxed);
+  mDiagnostics.outputChannels.store(static_cast<unsigned>(nOutChans),std::memory_order_relaxed);
 
   // Meter ballistics are display-only: smooth both attack and release so
   // the graph marker reads as a stable level envelope, never as audio roughness.
@@ -205,17 +239,26 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     // Explicit channel mapping: mono is duplicated to stereo; stereo-to-mono
     // is averaged defensively even though it is not a declared primary layout.
     if(nInChans==1 && nOutChans==2) {
-      dry[0]=dry[1]=FiniteSample(static_cast<double>(inputs[0][s]));
+      const double raw=static_cast<double>(inputs[0][s]);
+      if(!std::isfinite(raw)) ++blockNonFinite;
+      dry[0]=dry[1]=FiniteSample(raw);
     } else if(nInChans==2 && nOutChans==1) {
-      dry[0]=0.5*(FiniteSample(static_cast<double>(inputs[0][s]))+
-                  FiniteSample(static_cast<double>(inputs[1][s])));
+      const double rawL=static_cast<double>(inputs[0][s]);
+      const double rawR=static_cast<double>(inputs[1][s]);
+      if(!std::isfinite(rawL)) ++blockNonFinite;
+      if(!std::isfinite(rawR)) ++blockNonFinite;
+      dry[0]=0.5*(FiniteSample(rawL)+FiniteSample(rawR));
       dry[1]=dry[0];
     } else {
-      for(int c=0;c<nOutChans;++c)
-        dry[c]=FiniteSample(static_cast<double>(inputs[std::min(c,nInChans-1)][s]));
+      for(int c=0;c<nOutChans;++c) {
+        const double raw=static_cast<double>(inputs[std::min(c,nInChans-1)][s]);
+        if(!std::isfinite(raw)) ++blockNonFinite;
+        dry[c]=FiniteSample(raw);
+      }
     }
 
     for(int c=0;c<nOutChans;++c) {
+      blockInputPeak=std::max(blockInputPeak,std::abs(dry[c]));
       double low=0.0,mid=0.0,high=0.0;
       mBandSplit[c].Process(dry[c],sr,low,mid,high);
       if(c==0) { bandL[0]=low;bandL[1]=mid;bandL[2]=high; }
@@ -290,7 +333,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     // to the plugin's output sample type), not the higher-precision temporary.
     double actualOutputPeak=0.0;
     for(int c=0;c<nOutChans;++c) {
+      if(!std::isfinite(limited[c])) ++blockNonFinite;
       outputs[c][s]=static_cast<sample>(limited[c]);
+      const double actualSample=static_cast<double>(outputs[c][s]);
+      if(std::abs(actualSample)>=0.9999) ++blockOverCeiling;
+      blockOutputPeak=std::max(blockOutputPeak,std::abs(actualSample));
       actualOutputPeak=std::max(actualOutputPeak,
         std::abs(static_cast<double>(outputs[c][s])));
     }
@@ -307,5 +354,22 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       mWaveWrite.store(wi+1,std::memory_order_relaxed);
     }
   }
+
+  mDiagnostics.mode.store(fullTrack?1u:0u,std::memory_order_relaxed);
+  mDiagnostics.inputPeakDb.store(static_cast<float>(
+    20.0*std::log10(std::max(blockInputPeak,1.0e-12))),std::memory_order_relaxed);
+  mDiagnostics.outputPeakDb.store(static_cast<float>(
+    20.0*std::log10(std::max(blockOutputPeak,1.0e-12))),std::memory_order_relaxed);
+  mDiagnostics.nonFiniteSamples.fetch_add(blockNonFinite,std::memory_order_relaxed);
+  mDiagnostics.overCeilingSamples.fetch_add(blockOverCeiling,std::memory_order_relaxed);
+  mDiagnostics.audioBlocks.fetch_add(1,std::memory_order_relaxed);
+  const double elapsedMs=std::chrono::duration<double,std::milli>(
+    std::chrono::steady_clock::now()-blockStart).count();
+  const double realtimeMs=1000.0*static_cast<double>(nFrames)/sr;
+  const float cpu=static_cast<float>(100.0*elapsedMs/std::max(0.001,realtimeMs));
+  mDiagnostics.cpuPercent.store(cpu,std::memory_order_relaxed);
+  float previousPeak=mDiagnostics.cpuPeakPercent.load(std::memory_order_relaxed);
+  while(cpu>previousPeak && !mDiagnostics.cpuPeakPercent.compare_exchange_weak(
+      previousPeak,cpu,std::memory_order_relaxed)) {}
 }
 #endif
