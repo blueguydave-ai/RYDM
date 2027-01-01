@@ -427,6 +427,34 @@ int main()
             "gate closes smoothly and reopens promptly without chatter");
   }
   {
+    rydm::BandDynamics fastAttack, slowAttack;
+    fastAttack.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,0.1,25.0,0.0);
+    slowAttack.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,40.0,25.0,0.0);
+    Require(fastAttack.FastEnvelope()>slowAttack.FastEnvelope()*10.0,
+            "per-band Attack control changes detector rise time");
+
+    rydm::BandDynamics fastRelease, slowRelease;
+    for(int n=0;n<4800;++n) {
+      fastRelease.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,0.12,5.0,0.0);
+      slowRelease.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,0.12,500.0,0.0);
+    }
+    for(int n=0;n<2400;++n) {
+      fastRelease.Process(0.0,0.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,0.12,5.0,0.0);
+      slowRelease.Process(0.0,0.0,48000.0,0.0,0,0.0,1,0.0,1,-36.0,0.12,500.0,0.0);
+    }
+    Require(fastRelease.FastEnvelope()<slowRelease.FastEnvelope()*0.1,
+            "per-band Release control changes detector recovery time");
+
+    rydm::BandDynamics neutralSustain, boostedSustain;
+    double neutralGain=1.0, boostedGain=1.0;
+    for(int n=0;n<24000;++n) {
+      neutralGain=neutralSustain.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-60.0,0.12,25.0,0.0);
+      boostedGain=boostedSustain.Process(1.0,1.0,48000.0,0.0,0,0.0,1,0.0,1,-60.0,0.12,25.0,6.0);
+    }
+    Require(std::abs(neutralGain-1.0)<1.0e-9 && boostedGain>1.8,
+            "per-band Sustain control is unity at zero and boosts the sustained body when raised");
+  }
+  {
     // Saturation must preserve small-signal gain instead of adding a hidden
     // level boost when the drive is close to unity.
     RYDMChilliOversampler oversampler;
