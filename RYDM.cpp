@@ -38,6 +38,10 @@ RYDM::RYDM(const InstanceInfo& info)
   GetParam(kSaturation)->InitPercentage("Saturation",0.0,0.0,100.0);
   GetParam(kThreshold)->InitDouble("Individual Threshold",-36.0,-60.0,0.0,0.1,"dB");
   GetParam(kTension)->InitDouble("Individual Tension",0.0,-100.0,100.0,0.1,"%");
+  GetParam(kLowMidCrossover)->InitDouble("Low/Mid Crossover",
+    std::log(250.0/20.0)/std::log(1000.0),0.0,1.0,0.001);
+  GetParam(kMidHighCrossover)->InitDouble("Mid/High Crossover",
+    std::log(4000.0/20.0)/std::log(1000.0),0.0,1.0,0.001);
 
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const char* bands[3]={"Low","Mid","High"};
@@ -192,6 +196,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   // the user had not asked for limiting.
   const double ceiling=DbToGain(0.0);
   const unsigned waveStride=static_cast<unsigned>(std::max(1.0,std::round(sr/1500.0)));
+  // Crossover movement is smoothed once per block; coefficient calculation
+  // stays out of the per-sample loop.
+  const double crossoverCoeff=1.0-std::exp(-static_cast<double>(nFrames)/(0.012*sr));
+  mSmooth[kLowMidCrossover]=Smooth(mSmooth[kLowMidCrossover],target[kLowMidCrossover],crossoverCoeff);
+  mSmooth[kMidHighCrossover]=Smooth(mSmooth[kMidHighCrossover],target[kMidHighCrossover],crossoverCoeff);
+  double lowMidHz=20.0*std::pow(1000.0,mSmooth[kLowMidCrossover]);
+  double midHighHz=20.0*std::pow(1000.0,mSmooth[kMidHighCrossover]);
+  lowMidHz=ClampValue(lowMidHz,25.0,7000.0);
+  midHighHz=ClampValue(midHighHz,std::max(80.0,lowMidHz*1.35),18000.0);
+  for(auto& splitter:mBandSplit) splitter.SetCutoffs(sr,lowMidHz,midHighHz);
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
@@ -225,6 +239,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
 
   for(int s=0;s<nFrames;++s) {
     for(int p=0;p<kNumParams;++p) {
+      // Crossover controls were smoothed once per block above.
+      if(p==kLowMidCrossover || p==kMidHighCrossover) continue;
       // Enum parameters are discrete. Interpolating them would briefly select
       // unintended bands, modes or curve shapes during a user change.
       const bool discrete=p==kMode || p==kSauceShape || p==kBounceShape ||
@@ -232,7 +248,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
         p==kLowSauceShape || p==kLowBounceShape || p==kLowTailShape ||
         p==kMidSauceShape || p==kMidBounceShape || p==kMidTailShape ||
         p==kHighSauceShape || p==kHighBounceShape || p==kHighTailShape ||
-        p>=kIndividualCurveType0;
+        (p>=kIndividualCurveType0 && p<=kHighCurveType3);
       if(discrete) mSmooth[p]=target[p];
       else mSmooth[p]=Smooth(mSmooth[p],target[p],paramCoeff);
     }
