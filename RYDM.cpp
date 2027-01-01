@@ -210,11 +210,16 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
   const int curveExtraStarts[5]={kIndividualCurveP4X,kMasterCurveP4X,kLowCurveP4X,kMidCurveP4X,kHighCurveP4X};
   const int curveTypeStarts[5]={kIndividualCurveType0,kMasterCurveType0,kLowCurveType0,kMidCurveType0,kHighCurveType0};
-  auto readCurve=[&](int bank,double* values) {
+  auto readCurveControls=[&](int bank,double* values) {
     for(int i=0;i<6;++i) values[i]=mSmooth[curveStarts[bank]+i];
-    for(int i=0;i<4;++i) values[6+i]=mSmooth[curveExtraStarts[bank]+i];
-    for(int i=0;i<4;++i) values[10+i]=mSmooth[curveStarts[bank]+6+i];
+    for(int i=0;i<4;++i) values[6+i]=mSmooth[curveStarts[bank]+6+i];
+    for(int i=0;i<4;++i) values[10+i]=mSmooth[curveExtraStarts[bank]+i];
     for(int i=0;i<4;++i) values[14+i]=mSmooth[curveTypeStarts[bank]+i];
+  };
+  auto readCurve=[&](int bank,double* values) {
+    double controls[rydm::TransferCurve::kParameterCount]{};
+    readCurveControls(bank,controls);
+    rydm::TransferCurve::PackControlValues(controls,values);
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
@@ -410,7 +415,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   }
   for(int bank=0;bank<5;++bank) {
     double curveValues[18]{};
-    readCurve(bank,curveValues);
+    readCurveControls(bank,curveValues);
     for(int v=0;v<18;++v) mDiagnostics.curveControlInputs[bank][v].store(
       static_cast<float>(curveValues[v]),std::memory_order_relaxed);
   }
