@@ -20,7 +20,7 @@ RYDM::RYDM(const InstanceInfo& info)
 {
   GetParam(kMode)->InitEnum("Track Mode",0,{"Individual Track","Full Track"});
   GetParam(kSauce)->InitDouble("Individual Sauce",0.0,-12.0,12.0,0.1,"dB");
-  GetParam(kSauceShape)->InitEnum("Individual Sauce Response",1,{"Sharp","Medium","Slow"});
+  GetParam(kSauceShape)->InitEnum("Individual Sauce Response",0,{"Sharp","Medium","Slow"});
   GetParam(kBounce)->InitDouble("Individual Bounce",0.0,-100.0,100.0,0.1,"%");
   GetParam(kBounceShape)->InitEnum("Individual Bounce Response",1,{"Sharp","Medium","Slow"});
   GetParam(kTail)->InitDouble("Individual Tail",0.0,-100.0,100.0,0.1,"%");
@@ -35,7 +35,7 @@ RYDM::RYDM(const InstanceInfo& info)
   for(int b=0;b<3;++b) {
     const int p=bandStarts[b];
     GetParam(p)->InitDouble((std::string(bands[b])+" Sauce").c_str(),0.0,-12.0,12.0,0.1,"dB");
-    GetParam(p+1)->InitEnum((std::string(bands[b])+" Sauce Response").c_str(),1,{"Sharp","Medium","Slow"});
+    GetParam(p+1)->InitEnum((std::string(bands[b])+" Sauce Response").c_str(),0,{"Sharp","Medium","Slow"});
     GetParam(p+2)->InitDouble((std::string(bands[b])+" Bounce").c_str(),0.0,-100.0,100.0,0.1,"%");
     GetParam(p+3)->InitEnum((std::string(bands[b])+" Bounce Response").c_str(),1,{"Sharp","Medium","Slow"});
     GetParam(p+4)->InitDouble((std::string(bands[b])+" Tail").c_str(),0.0,-100.0,100.0,0.1,"%");
@@ -154,7 +154,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   }
   const double paramCoeff=1.0-std::exp(-1.0/(0.012*sr));
   const double limiterRelease=1.0-std::exp(-1.0/(0.080*sr));
-  const double ceiling=DbToGain(-1.0);
+  // Keep the output path transparent below digital full scale. The
+  // previous fixed -1 dB ceiling shaved every peak above -1 dBFS even when
+  // the user had not asked for limiting.
+  const double ceiling=DbToGain(0.0);
   const unsigned waveStride=static_cast<unsigned>(std::max(1.0,std::round(sr/1500.0)));
   const int bandStarts[3]={kLowSauce,kMidSauce,kHighSauce};
   const int curveStarts[5]={kIndividualCurveP1X,kMasterCurveP1X,kLowCurveP1X,kMidCurveP1X,kHighCurveP1X};
