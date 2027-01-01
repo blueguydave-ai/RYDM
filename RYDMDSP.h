@@ -461,9 +461,12 @@ public:
     const double magnitude=std::isfinite(linkedMagnitude)
       ? std::max(0.0,linkedMagnitude) : 0.0;
     // Instantaneous peak capture on the way up; exponential decay on the
-    // way down. The incoming transient is never ramped into the detector.
-    if(magnitude>mPeakEnvelope) mPeakEnvelope=magnitude;
+    // way down. A newly detected transient starts a fresh detector history,
+    // so a previous louder hit cannot keep the next hit over-compressed.
+    if(transientPhase && !mWasTransientPhase) mPeakEnvelope=magnitude;
+    else if(magnitude>mPeakEnvelope) mPeakEnvelope=magnitude;
     else mPeakEnvelope+=mDetectorRelease*(magnitude-mPeakEnvelope);
+    mWasTransientPhase=transientPhase;
 
     attackMs=Clamp(attackMs,0.1,100.0);
     releaseMs=Clamp(releaseMs,5.0,2000.0);
@@ -525,13 +528,13 @@ public:
   double RequestedGainDb() const { return mLastRequestedGainDb; }
   double AppliedGainDb() const { return mGainDb; }
   bool GateActive() const { return mGateActive; }
-  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; mGateRecovering=false; mLastInputX=0.0; mLastOutputY=0.0; mLastRequestedGainDb=0.0; }
+  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; mGateRecovering=false; mWasTransientPhase=false; mLastInputX=0.0; mLastOutputY=0.0; mLastRequestedGainDb=0.0; }
 
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorRelease=0.0,mAttackMs=-1.0,mReleaseMs=-1.0;
   double mGainAttack=0.0,mGainRelease=0.0,mGateClose=0.0,mGateOpen=0.0;
-  bool mGateActive=false,mGateRecovering=false;
+  bool mGateActive=false,mGateRecovering=false,mWasTransientPhase=false;
   double mLastInputX=0.0,mLastOutputY=0.0,mLastRequestedGainDb=0.0;
 };
 
