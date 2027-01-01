@@ -86,13 +86,11 @@ public:
     releaseMs=Clamp(releaseMs,5.0,2000.0);
     if(std::abs(attackMs-mEnvelopeAttackMs)>0.001) { mEnvelopeAttackMs=attackMs; mFastAttack=OnePole(attackMs*0.001,sr); }
     if(std::abs(releaseMs-mEnvelopeReleaseMs)>0.01) { mEnvelopeReleaseMs=releaseMs; mFastRelease=OnePole(releaseMs*0.001,sr); }
-    // Capture every rising sample immediately. Attack timing belongs to the
-    // shaping contour, not the onset detector: smoothing this detector makes
-    // fresh hits swell in after silence or an earlier tail.
-    if(linkedMagnitude > mFastEnv)
-      mFastEnv = linkedMagnitude;
-    else
-      mFastEnv += mFastRelease * (linkedMagnitude - mFastEnv);
+    // Keep the per-band Attack control on the fast envelope, while the
+    // independent onset probe below sees the current sample immediately.
+    // This preserves adjustable detector rise time without delaying a fresh hit.
+    const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
+    mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
     const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
     mSlowEnv += slowCoeff * (linkedMagnitude - mSlowEnv);
 
@@ -107,7 +105,11 @@ public:
     // weight is latched per detected hit below so decaying tails retain the
     // strength assigned at the transient instead of fading the effect itself.
 
-    const double relativeRise = (mFastEnv - mSlowEnv) / std::max(mSlowEnv, 1.0e-7);
+    // Use the current sample for onset recognition, not for the adjustable
+    // display/threshold envelope. A fresh peak therefore arms Sauce on its
+    // actual first sample even when the selected Attack is deliberately slow.
+    const double onsetFast = std::max(mFastEnv, linkedMagnitude);
+    const double relativeRise = (onsetFast - mSlowEnv) / std::max(mSlowEnv, 1.0e-7);
     const double transientMask = Clamp((relativeRise - 0.44) / 0.90, 0.0, 1.0);
     const bool transientOn = transientMask > 0.22 && mFastEnv > 1.0e-5;
     const bool newTransient = transientOn && mArmed && mSamplesSinceTransient >= 0.002 * sr;
