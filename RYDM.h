@@ -12,6 +12,8 @@ struct RYDMDiagnostics
 {
   std::atomic<float> cpuPercent {0.0f};
   std::atomic<float> cpuPeakPercent {0.0f};
+  std::atomic<unsigned> cpuPeakBlockFrames {0};
+  std::atomic<float> cpuPeakSampleRate {0.0f};
   std::atomic<float> privateMB {0.0f};
   std::atomic<float> workingSetMB {0.0f};
   std::atomic<float> sampleRate {0.0f};
@@ -32,6 +34,7 @@ struct RYDMDiagnostics
   std::atomic<float> bandFastEnv[3] {}, bandSlowEnv[3] {}, bandDetectedPeak[3] {};
   std::atomic<float> bandTransientMask[3] {}, bandThresholdWeight[3] {};
   std::atomic<float> bandSauceGain[3] {1.f,1.f,1.f}, bandReleaseGain[3] {1.f,1.f,1.f};
+  std::atomic<float> bandSustainGain[3] {1.f,1.f,1.f}, bandSustainWeight[3] {};
   std::atomic<float> bandTailMask[3] {}, bandTailAgeMs[3] {};
   std::atomic<float> bandCurveDetectorDb[3] {-96.f,-96.f,-96.f};
   std::atomic<float> bandCurveInputDb[3] {-96.f,-96.f,-96.f}, bandCurveOutputDb[3] {-96.f,-96.f,-96.f};
