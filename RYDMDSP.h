@@ -227,6 +227,7 @@ public:
   double TailAgeSamples() const { return mTailAge; }
   bool TailActive() const { return mTailActive; }
   uint64_t TransientCount() const { return mTransientCount; }
+  bool TransientActive() const { return mLastTransientMask > 0.22; }
 
   void Reset()
   {
@@ -386,6 +387,27 @@ public:
     return SegmentValue(u,y[segment],y[segment+1],bend,curveType);
   }
 
+  // Compressor-only transfer: below P2 (the threshold anchor), output is
+  // unity. Above it, the editable curve controls gain reduction, but output
+  // can never exceed input and the maximum ratio is finite (8:1), never a
+  // horizontal limiter ceiling.
+  static double ConstrainCompressorOutput(double input,double output,const double* p)
+  {
+    const double inputPos=Clamp(input,0.0,1.0);
+    const double inputDb=GraphToDb(inputPos);
+    const double thresholdDb=GraphToDb(Clamp(p[2],0.0,1.0));
+    if(!std::isfinite(inputDb) || !std::isfinite(thresholdDb) || inputDb<=thresholdDb)
+      return inputPos;
+    const double rawOutputDb=GraphToDb(Clamp(output,0.0,1.0));
+    const double minimumOutputDb=thresholdDb+(inputDb-thresholdDb)/8.0;
+    return DbToGraph(Clamp(rawOutputDb,minimumOutputDb,inputDb));
+  }
+
+  static double EvaluateCompressor(double input,const double* p)
+  {
+    return ConstrainCompressorOutput(input,Evaluate(input,p),p);
+  }
+
   static bool IsIdentity(const double* p)
   {
     static constexpr double identity[kParameterCount]={
@@ -420,15 +442,14 @@ public:
 class DynamicTransferCurve
 {
 public:
-  double Process(double linkedMagnitude,double sampleRate,const double* curve)
+  double Process(double linkedMagnitude,double sampleRate,const double* curve,
+                 double attackMs=6.0,double releaseMs=60.0,bool transientPhase=false)
   {
     const double sr=std::max(8000.0,std::isfinite(sampleRate)?sampleRate:48000.0);
     if(sr!=mSampleRate) {
       mSampleRate=sr;
-      // Detect peaks quickly, but let the initial transient pass before
-      // compression gain reduction develops. This is a compressor attack,
-      // not a transient attenuator.
-      mDetectorAttack=OnePole(0.00015,sr);
+      // The sidechain captures rising peaks immediately and decays only on
+      // the way down. Gain reduction is separately timed by the user Attack.
       mDetectorRelease=OnePole(0.100,sr);
       mGainAttack=OnePole(0.0060,sr);
       mGainRelease=OnePole(0.0600,sr);
@@ -438,11 +459,24 @@ public:
 
     const double magnitude=std::isfinite(linkedMagnitude)
       ? std::max(0.0,linkedMagnitude) : 0.0;
-    const double detectorCoeff=magnitude>mPeakEnvelope?mDetectorAttack:mDetectorRelease;
-    mPeakEnvelope+=detectorCoeff*(magnitude-mPeakEnvelope);
+    // Instantaneous peak capture on the way up; exponential decay on the
+    // way down. The incoming transient is never ramped into the detector.
+    if(magnitude>mPeakEnvelope) mPeakEnvelope=magnitude;
+    else mPeakEnvelope+=mDetectorRelease*(magnitude-mPeakEnvelope);
+
+    attackMs=Clamp(attackMs,0.1,100.0);
+    releaseMs=Clamp(releaseMs,5.0,2000.0);
+    if(std::abs(attackMs-mAttackMs)>0.001) {
+      mAttackMs=attackMs;
+      mGainAttack=OnePole(attackMs*0.001,sr);
+    }
+    if(std::abs(releaseMs-mReleaseMs)>0.01) {
+      mReleaseMs=releaseMs;
+      mGainRelease=OnePole(releaseMs*0.001,sr);
+    }
     const double levelDb=20.0*std::log10(std::max(mPeakEnvelope,1.0e-12));
     const double inputX=TransferCurve::DbToGraph(levelDb);
-    const double outputY=TransferCurve::Evaluate(inputX,curve);
+    const double outputY=TransferCurve::EvaluateCompressor(inputX,curve);
     const double outputDb=TransferCurve::GraphToDb(outputY);
 
     // Zero amplitude is represented by the bottom edge (-infinity dB).
@@ -455,9 +489,16 @@ public:
       (gateActive ? -144.0 : Clamp(outputDb-levelDb,-144.0,36.0));
     mLastInputX=inputX; mLastOutputY=outputY; mLastRequestedGainDb=requestedGainDb;
 
-    // Compressor gain reduction is fast and recovery is slower. A gate uses
-    // the opposite timing: close gradually to avoid clicks, then open quickly
-    // when the signal returns. Detector release prevents rapid threshold chatter.
+    // The transient phase is deliberately one-way: unity gain while the hit
+    // arrives, then the transfer curve controls compression on its decay.
+    // A new hit also clears gain reduction left by the preceding tail.
+    if(transientPhase) {
+      mGainDb=0.0;
+      mGateActive=false;
+      mGateRecovering=false;
+    } else {
+    // Attack controls how quickly compression engages after the transient;
+    // Release controls recovery back to unity. Neither changes input level.
     double gainCoeff=requestedGainDb<mGainDb ? mGainAttack : mGainRelease;
     if(gateActive) {
       // Remember the gate transition until the gain has actually recovered.
@@ -472,8 +513,9 @@ public:
     mGainDb+=gainCoeff*(requestedGainDb-mGainDb);
     if(!std::isfinite(mGainDb)) mGainDb=0.0;
     if(!gateActive && mGainDb>-0.01) mGateRecovering=false;
+    }
     if(mGateActive && mGainDb<=-120.0) return 0.0;
-    return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
+    return Clamp(std::pow(10.0,mGainDb/20.0),0.0,1.0);
   }
 
   double DetectorLevelDb() const { return 20.0*std::log10(std::max(mPeakEnvelope,1.0e-12)); }
@@ -486,7 +528,7 @@ public:
 
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
-  double mDetectorAttack=0.0,mDetectorRelease=0.0;
+  double mDetectorRelease=0.0,mAttackMs=-1.0,mReleaseMs=-1.0;
   double mGainAttack=0.0,mGainRelease=0.0,mGateClose=0.0,mGateOpen=0.0;
   bool mGateActive=false,mGateRecovering=false;
   double mLastInputX=0.0,mLastOutputY=0.0,mLastRequestedGainDb=0.0;
