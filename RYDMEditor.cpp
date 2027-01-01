@@ -112,22 +112,22 @@ private:
     if(!mStats) return "RYDM diagnostics unavailable.\r\n";
     char log[8192];
     int used=std::snprintf(log,sizeof(log),
-      "RYDM ENVELOPE SHAPER / RUNTIME DIAGNOSTICS\\r\\n"
-      "==========================================\\r\\n"
-      "HOST PROCESS MEMORY (shared DAW process, not plugin-only)\\r\\n"
-      "Private bytes: %.2f MB\\r\\nWorking set: %.2f MB\\r\\n"
-      "PLUGIN AUDIO CALLBACK\\r\\n"
-      "Current realtime load: %.3f%%\\r\\nPeak realtime load: %.3f%%\\r\\n"
-      "Sample rate: %.0f Hz | Block: %u frames | Inputs: %u | Outputs: %u\\r\\n"
-      "Mode: %s | Input peak: %.2f dBFS | Output peak: %.2f dBFS\\r\\n"
-      "Blocks: %llu | Non-finite samples: %llu | Near-ceiling samples: %llu\\r\\n"
-      "PROCESS SETTINGS\\r\\n"
-      "Low/Mid crossover: %.1f Hz | Mid/High crossover: %.1f Hz | Saturation: %.2f%%\\r\\n"
-      "Individual Sauce: %.2f dB | Bounce: %.2f%% | Tail: %.2f%%\\r\\n"
-      "INDIVIDUAL CURVE (last processed detector state)\\r\\n"
-      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\\r\\n"
-      "MASTER CURVE (last processed detector state)\\r\\n"
-      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\\r\\n",
+      "RYDM ENVELOPE SHAPER / RUNTIME DIAGNOSTICS\r\n"
+      "==========================================\r\n"
+      "HOST PROCESS MEMORY (shared DAW process, not plugin-only)\r\n"
+      "Private bytes: %.2f MB\r\nWorking set: %.2f MB\r\n"
+      "PLUGIN AUDIO CALLBACK\r\n"
+      "Current realtime load: %.3f%%\r\nPeak realtime load: %.3f%%\r\n"
+      "Sample rate: %.0f Hz | Block: %u frames | Inputs: %u | Outputs: %u\r\n"
+      "Mode: %s | Input peak: %.2f dBFS | Output peak: %.2f dBFS\r\n"
+      "Blocks: %llu | Non-finite samples: %llu | Near-ceiling samples: %llu\r\n"
+      "PROCESS SETTINGS\r\n"
+      "Low/Mid crossover: %.1f Hz | Mid/High crossover: %.1f Hz | Saturation: %.2f%%\r\n"
+      "Individual Sauce: %.2f dB | Bounce: %.2f%% | Tail: %.2f%%\r\n"
+      "INDIVIDUAL CURVE (last processed detector state)\r\n"
+      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\r\n"
+      "MASTER CURVE (last processed detector state)\r\n"
+      "Detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS | Requested gain: %.2f dB | Applied gain: %.2f dB\r\n",
       mStats->privateMB.load(std::memory_order_relaxed),mStats->workingSetMB.load(std::memory_order_relaxed),
       mStats->cpuPercent.load(std::memory_order_relaxed),mStats->cpuPeakPercent.load(std::memory_order_relaxed),
       mStats->sampleRate.load(std::memory_order_relaxed),mStats->blockFrames.load(std::memory_order_relaxed),
@@ -149,13 +149,13 @@ private:
     for(int b=0;b<3 && used>0 && static_cast<size_t>(used)<sizeof(log);++b) {
       const char* name=b==0?"LOW":(b==1?"MID":"HIGH");
       const int n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "\\r\\n%s BAND ENVELOPE SHAPER\\r\\n"
-        "Input peak: %.6f (%.2f dBFS) | Post-shaper peak: %.6f\\r\\n"
-        "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\\r\\n"
-        "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\\r\\n"
-        "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\\r\\n"
-        "Band curve detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS\\r\\n"
-        "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\\r\\n",
+        "\r\n%s BAND ENVELOPE SHAPER\r\n"
+        "Input peak: %.6f (%.2f dBFS) | Post-shaper peak: %.6f\r\n"
+        "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\r\n"
+        "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\r\n"
+        "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\r\n"
+        "Band curve detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS\r\n"
+        "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\r\n",
         name,mStats->bandInputPeak[b].load(std::memory_order_relaxed),
         20.0f*std::log10(std::max(mStats->bandInputPeak[b].load(std::memory_order_relaxed),1.0e-9f)),
         mStats->bandOutputPeak[b].load(std::memory_order_relaxed),
@@ -173,7 +173,7 @@ private:
     }
     if(used>0 && static_cast<size_t>(used)<sizeof(log))
       std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "\\r\\nNOTES\\r\\nHost memory is the DAW process, not plugin-only. The audio thread stores fixed-size atomic telemetry; text formatting and clipboard work happen on the UI thread. Envelope values are latest-block state; peaks and event counts are accumulated since reset. Raw audio samples are not written to the log.\\r\\n");
+        "\r\nNOTES\r\nHost memory is the DAW process, not plugin-only. The audio thread stores fixed-size atomic telemetry; text formatting and clipboard work happen on the UI thread. Envelope values are latest-block state; peaks and event counts are accumulated since reset. Raw audio samples are not written to the log.\r\n");
     return std::string(log);
   }
 
