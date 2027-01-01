@@ -591,7 +591,7 @@ public:
                      typeParameterBase+2,typeParameterBase+3}),
     mLabel(label?label:"COMPRESSION TRANSFER"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag the threshold point horizontally. Drag other anchors to shape input/output levels. Drag the larger orange segment handles to bend the curve (wide ±4 range); right-click a handle to cycle curve types. Double-click empty graph space to add an anchor; double-click an optional anchor to remove it.");
+    SetTooltip("Drag the threshold anchor horizontally. Drag the other white anchors in either direction. Drag an orange circular BEND handle vertically to curve even a flat segment (±4 range). Right-click a bend handle to cycle curve modes. Double-click empty graph space to add an anchor; double-click an optional anchor to remove it.");
   }
 
   void Draw(IGraphics& g) override
@@ -660,15 +660,14 @@ public:
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const int curveType=static_cast<int>(std::round(values[14+i]));
       const double midY=rydm::TransferCurve::SegmentValue(
-        0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
+        0.5,nodeY[i],nodeY[i+1],rydm::TransferCurve::BendFromNormalized(values[10+i]),curveType);
       const float hx=plot.L+static_cast<float>(midX)*width;
       const float hy=plot.B-static_cast<float>(midY)*height;
       const float linearY=plot.B-static_cast<float>(0.5*(nodeY[i]+nodeY[i+1]))*height;
       g.DrawLine(IColor(145,190,82,43),hx,hy,hx,linearY,nullptr,0.8f);
       g.FillCircle(IColor(245,28,30,33),hx,hy,6.2f);
-      g.DrawCircle(IColor(255,245,151,104),hx,hy,6.2f,nullptr,1.5f);
-      g.DrawLine(IColor(210,245,151,104),hx-3.0f,hy,hx+3.0f,hy,nullptr,0.9f);
-      g.DrawLine(IColor(210,245,151,104),hx,hy-3.0f,hx,hy+3.0f,nullptr,0.9f);
+      g.DrawCircle(IColor(255,245,151,104),hx,hy,7.0f,nullptr,1.8f);
+      g.FillCircle(IColor(255,245,151,104),hx,hy,2.0f);
       if(curveType!=0) {
         static const char* typeLabels[5]={"SINGLE","DOUBLE","HOLD","STAIRS","SMOOTH STAIRS"};
         g.DrawText(IText(6.f,kOrange,"Roboto-Regular",EAlign::Center),
@@ -724,7 +723,7 @@ public:
         const double midX=0.5*(nodeX[i]+nodeX[i+1]);
         const int curveType=static_cast<int>(std::round(values[14+i]));
         const double midY=rydm::TransferCurve::SegmentValue(
-          0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
+          0.5,nodeY[i],nodeY[i+1],rydm::TransferCurve::BendFromNormalized(values[10+i]),curveType);
         const double px=plot.L+midX*width,py=plot.B-midY*height;
         const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
         if(d2<closestHandle) { closestHandle=d2; cycleSegment=i; }
@@ -772,7 +771,7 @@ public:
         const double midX=0.5*(nodeX[i]+nodeX[i+1]);
         const int curveType=static_cast<int>(std::round(values[14+i]));
         const double midY=rydm::TransferCurve::SegmentValue(
-          0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
+          0.5,nodeY[i],nodeY[i+1],rydm::TransferCurve::BendFromNormalized(values[10+i]),curveType);
         const double px=plot.L+midX*width,py=plot.B-midY*height;
         const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
         if(d2<bestHandle) { bestHandle=d2; mDragKind=2; mDragIndex=i; }
@@ -1021,7 +1020,7 @@ void AttachEditor(IGraphics& g,
   }
   auto* individualCurve=new TransferCurveControl(
     IRECT(700,410,1218,665),kIndividualCurveP1X,kIndividualCurveP4X,kIndividualCurveType0,
-    "COMPRESSOR TRANSFER  (-\u221E dB TO +9 dB)",&curvePeakDb[0],outputPeakDb);
+    "COMPRESSOR TRANSFER  (-\u221E dB TO +18 dB)",&curvePeakDb[0],outputPeakDb);
   g.AttachControl(individualCurve);
   individualControls.push_back(individualCurve);
   addShape(kSauceShape, IRECT(40, 544, 140, 577), individualControls);

@@ -250,7 +250,7 @@ int main()
     Require(rydm::TransferCurve::DbToGraph(-INFINITY)==0.0 &&
             std::abs(rydm::TransferCurve::GraphToDb(2.0/3.0))<1.0e-10 &&
             std::abs(rydm::TransferCurve::GraphToDb(1.0)-18.0)<1.0e-10,
-            "companded graph maps silence to -infinity, unity to 0 dB and top to +9 dB");
+            "companded graph maps silence to -infinity, unity to 0 dB and top to +18 dB");
     double previousPosition=0.0;
     for(double db : {-120.0,-60.0,-36.0,-18.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0,12.0,18.0}) {
       const double position=rydm::TransferCurve::DbToGraph(db);
@@ -292,6 +292,35 @@ int main()
             rydm::TransferCurve::Evaluate(segmentMid,bentDown)<
             rydm::TransferCurve::Evaluate(segmentMid,neutral),
             "segment bend handles change convex/concave contour");
+    // Flat anchor pairs must still be shapeable by the bend handle.
+    double flatNeutral[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
+    };
+    double flatBendUp[rydm::TransferCurve::kParameterCount]{};
+    double flatBendDown[rydm::TransferCurve::kParameterCount]{};
+    for(int i=0;i<rydm::TransferCurve::kParameterCount;++i)
+      flatBendUp[i]=flatBendDown[i]=flatNeutral[i];
+    flatBendUp[10]=1.0;
+    flatBendDown[10]=0.0;
+    const double flatMid=0.84;
+    const double flatBase=rydm::TransferCurve::Evaluate(flatMid,flatNeutral);
+    const double flatUp=rydm::TransferCurve::Evaluate(flatMid,flatBendUp);
+    const double flatDown=rydm::TransferCurve::Evaluate(flatMid,flatBendDown);
+    Require(flatUp>flatBase+0.02 && flatDown<flatBase-0.02,
+            "bend handles visibly curve horizontal segments in both directions");
+    const double flatCompressorBase=rydm::TransferCurve::EvaluateCompressor(flatMid,flatNeutral);
+    const double flatCompressorUp=rydm::TransferCurve::EvaluateCompressor(flatMid,flatBendUp);
+    const double flatCompressorDown=rydm::TransferCurve::EvaluateCompressor(flatMid,flatBendDown);
+    Require(flatCompressorUp>flatCompressorBase+0.02 &&
+            flatCompressorDown<=flatCompressorBase+1.0e-9 &&
+            flatCompressorUp<=flatMid && flatCompressorDown<=flatMid,
+            "compressor DSP responds to bend changes while remaining compression-only");
+    Require(std::abs(rydm::TransferCurve::BendFromNormalized(0.0)+4.0)<1.0e-12 &&
+            std::abs(rydm::TransferCurve::BendFromNormalized(0.5))<1.0e-12 &&
+            std::abs(rydm::TransferCurve::BendFromNormalized(1.0)-4.0)<1.0e-12,
+            "UI bend normalization and DSP share the full signed ±4 range");
+
     // Double Curve tension must move the S-curve pivot in opposite
     // directions; the prior abs(bend) implementation ignored direction.
     const double doubleUp=rydm::TransferCurve::SegmentValue(0.35,0.0,1.0,3.2,1);

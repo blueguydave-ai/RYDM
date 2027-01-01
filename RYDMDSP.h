@@ -321,6 +321,11 @@ public:
       x[i]=Clamp(x[i],x[i-1]+0.001,1.0-(count-1-i)*0.001);
   }
 
+  static double BendFromNormalized(double value)
+  {
+    return Clamp(value*8.0-4.0,-4.0,4.0);
+  }
+
   static double SegmentValue(double u,double y0,double y1,double bend,int curveType=0)
   {
     u=Clamp(u,0.0,1.0);
@@ -364,7 +369,11 @@ public:
       }
       default: { // Single Curve: bounded vertical bow, never overshoots either anchor.
         const double linear=y0+(y1-y0)*u;
-        const double bow=bend*0.24*std::abs(y1-y0)*4.0*u*(1.0-u);
+        // Flat anchor pairs must remain shapeable. The previous bow was
+        // multiplied by abs(y1-y0), making a horizontal segment impossible
+        // to curve. Compressor evaluation clamps this independent bow to
+        // the valid threshold and finite-ratio envelope.
+        const double bow=bend*0.055*4.0*u*(1.0-u);
         return Clamp(linear+bow,0.0,1.0);
       }
     }
@@ -382,7 +391,7 @@ public:
     const double span=std::max(1.0e-9,x[segment+1]-x[segment]);
     const double u=Clamp((value-x[segment])/span,0.0,1.0);
     const int slot=std::min(segment,3);
-    const double bend=Clamp(p[10+slot]*2.0-1.0,-1.0,1.0);
+    const double bend=BendFromNormalized(p[10+slot]);
     const int curveType=static_cast<int>(std::round(Clamp(p[14+slot],0.0,4.0)));
     return SegmentValue(u,y[segment],y[segment+1],bend,curveType);
   }
