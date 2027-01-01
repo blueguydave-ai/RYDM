@@ -28,8 +28,9 @@ namespace rydm_ui {
 class DiagnosticsOverlayControl final : public IControl
 {
 public:
-  DiagnosticsOverlayControl(const IRECT& bounds,const RYDMDiagnostics* stats)
-  : IControl(bounds),mStats(stats) {}
+  DiagnosticsOverlayControl(const IRECT& bounds,const RYDMDiagnostics* stats,
+                             std::function<std::string()> presetLogProvider)
+  : IControl(bounds),mStats(stats),mPresetLogProvider(std::move(presetLogProvider)) {}
 
   void Draw(IGraphics& g) override
   {
@@ -265,7 +266,13 @@ private:
         "Band curve preview gain is applied in Full Track mode; in Individual mode band curves are kept warm but not applied. "
         "Envelope values are latest-block state; block peaks and event counts reset each callback unless identified as cumulative counters. "
         "Raw audio samples are not written to the log.\r\n");
-    return std::string(log);
+    std::string result(log);
+    if(mPresetLogProvider) {
+      const std::string captures=mPresetLogProvider();
+      result += "\r\n\r\nSAVED PRESET CAPTURES\r\n=====================\r\n";
+      result += captures.empty() ? "No saved preset captures yet.\\r\\n" : captures;
+    }
+    return result;
   }
 
   void CopyLog() const
@@ -288,6 +295,26 @@ private:
   }
 
   const RYDMDiagnostics* mStats=nullptr;
+  std::function<std::string()> mPresetLogProvider;
+};
+
+class SavePresetButtonControl final : public IControl
+{
+public:
+  SavePresetButtonControl(const IRECT& bounds,std::function<void()> callback)
+  : IControl(bounds),mCallback(std::move(callback)) {}
+  void Draw(IGraphics& g) override
+  {
+    g.FillRect(IColor(225,31,34,38),mRECT);
+    g.DrawRect(IColor(220,190,82,43),mRECT,nullptr,1.0f);
+    g.DrawText(IText(9.f,kOrange,"Roboto-Regular",EAlign::Center),"SAVE PRESET",mRECT);
+  }
+  void OnMouseDown(float,float,const IMouseMod&) override
+  {
+    if(mCallback) mCallback();
+  }
+private:
+  std::function<void()> mCallback;
 };
 
 class DiagnosticsToggleControl final : public IControl
@@ -874,6 +901,8 @@ void AttachEditor(IGraphics& g,
                   const std::atomic<float>* curvePeakDb,
                   const std::atomic<float>* outputPeakDb,
                   const RYDMDiagnostics* diagnostics,
+                  std::function<void()> savePresetCallback,
+                  std::function<std::string()> presetLogProvider,
                   IControl*& diagnosticsControl,
                   std::vector<IControl*>& individualControls,
                   std::vector<IControl*>& fullTrackControls)
@@ -1032,10 +1061,11 @@ void AttachEditor(IGraphics& g,
 
   // Diagnostics are a temporary overlay. They do not move or resize any
   // existing controls and remain hidden until the small LOG tab is clicked.
-  auto* diagnosticsPanel=new DiagnosticsOverlayControl(IRECT(80.f,105.f,1200.f,710.f),diagnostics);
+  auto* diagnosticsPanel=new DiagnosticsOverlayControl(IRECT(80.f,105.f,1200.f,710.f),diagnostics,std::move(presetLogProvider));
   diagnosticsControl=diagnosticsPanel;
   g.AttachControl(diagnosticsPanel);
   diagnosticsPanel->Hide(true);
+  g.AttachControl(new SavePresetButtonControl(IRECT(1088.f,724.f,1214.f,752.f),std::move(savePresetCallback)));
   g.AttachControl(new DiagnosticsToggleControl(IRECT(1222.f,724.f,1272.f,752.f),diagnosticsPanel));
 }
 } // namespace rydm_ui
