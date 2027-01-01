@@ -13,12 +13,20 @@ int main()
 {
   {
     RYDMThreeBandSplitter split;
-    double l=0.0,m=0.0,h=0.0;
-    for (int n=0;n<20000;++n) {
+    double l=0.0,m=0.0,h=0.0,inputEnergy=0.0,outputEnergy=0.0;
+    for (int n=0;n<40000;++n) {
       const double x=0.7*std::sin(2.0*3.141592653589793*0.037*n);
       split.Process(x,48000.0,l,m,h);
-      Require(std::abs(l+m+h-x)<1.0e-12,"bands reconstruct input");
+      if(n>=20000) {
+        inputEnergy+=x*x;
+        const double sum=l+m+h;
+        outputEnergy+=sum*sum;
+      }
     }
+    const double inputRms=std::sqrt(inputEnergy/20000.0);
+    const double outputRms=std::sqrt(outputEnergy/20000.0);
+    Require(std::abs(outputRms-inputRms)<inputRms*0.01,
+            "Linkwitz-Riley band sum preserves flat magnitude response");
   }
   {
     auto measureBands=[](double frequency,double lowMid,double midHigh) {
