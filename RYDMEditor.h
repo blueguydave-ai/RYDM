@@ -15,6 +15,7 @@ void AttachEditor(iplug::igraphics::IGraphics& g,
                   const std::atomic<float>* curvePeakDb,
                   const std::atomic<float>* outputPeakDb,
                   const RYDMDiagnostics* diagnostics,
+                  iplug::igraphics::IControl*& diagnosticsControl,
                   std::vector<iplug::igraphics::IControl*>& individualControls,
                   std::vector<iplug::igraphics::IControl*>& fullTrackControls);
 }
