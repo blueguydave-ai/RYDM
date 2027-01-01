@@ -14,7 +14,7 @@
 #define BUNDLE_DOMAIN "com.waytoojayy"
 #define SHARED_RESOURCES_SUBPATH "RYDM"
 #define PLUG_CHANNEL_IO "1-1 1-2 2-2"
-#define PLUG_LATENCY 16
+#define PLUG_LATENCY 8
 #define PLUG_TYPE 0
 #define PLUG_DOES_MIDI_IN 0
 #define PLUG_DOES_MIDI_OUT 0
