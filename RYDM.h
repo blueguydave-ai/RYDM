@@ -6,6 +6,8 @@
 #include <atomic>
 #include <cstdint>
 #include <chrono>
+#include <functional>
+#include <string>
 #include <vector>
 
 struct RYDMDiagnostics
@@ -116,6 +118,8 @@ public:
   RYDM(const InstanceInfo& info);
   void OnIdle() override;
   void OnReset() override;
+  void SavePresetCapture();
+  std::string ReadPresetCaptureLog() const;
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
 #endif
