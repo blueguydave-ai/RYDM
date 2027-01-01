@@ -356,25 +356,51 @@ int main()
             px[2]<px[3] && px[3]<px[4],
             "optional points are sorted into input-level order");
 
-    // Compression should preserve the leading edge: fast peak detection
-    // follows the hit, while the deliberately slower gain attack lets the
-    // first milliseconds through before compression settles.
+    // The curve is a compressor transfer, not a volume shaper or limiter:
+    // below P2 it is unity; above P2 it attenuates without boosting and keeps
+    // a finite maximum ratio of 8:1 rather than flattening to a ceiling.
     {
-      const double transientCompression[rydm::TransferCurve::kParameterCount]={
+      const double limiterLookingCurve[rydm::TransferCurve::kParameterCount]={
         0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
         0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
       };
-      rydm::DynamicTransferCurve transientCompressor;
-      double firstTwoMsGain=1.0, settledGain=1.0;
-      for(int n=0;n<4800;++n) {
-        const double gain=transientCompressor.Process(1.5,48000.0,transientCompression);
-        if(n==95) firstTwoMsGain=gain;
-        if(n==4799) settledGain=gain;
+      const double belowThreshold=rydm::TransferCurve::DbToGraph(-6.0);
+      Require(std::abs(rydm::TransferCurve::EvaluateCompressor(
+                belowThreshold,limiterLookingCurve)-belowThreshold)<1.0e-9,
+              "compressor transfer leaves levels below threshold unchanged");
+      const double limitedLookingOutput=rydm::TransferCurve::EvaluateCompressor(
+        1.0,limiterLookingCurve);
+      const double outputDb=rydm::TransferCurve::GraphToDb(limitedLookingOutput);
+      Require(outputDb>0.0 && outputDb<9.0 &&
+              std::abs(outputDb-1.125)<1.0e-6,
+              "flat user curve is bounded to finite 8:1 compression, not limiting");
+      Require(rydm::TransferCurve::EvaluateCompressor(1.0,limiterLookingCurve)<1.0,
+              "compressor curve reduces output without acting as a volume boost");
+
+      rydm::DynamicTransferCurve fastAttack,slowAttack;
+      for(int n=0;n<128;++n) {
+        Require(std::abs(fastAttack.Process(1.5,48000.0,limiterLookingCurve,
+                  0.1,100.0,true)-1.0)<1.0e-12,
+                "incoming transient remains at unity while its attack phase is active");
+        Require(std::abs(slowAttack.Process(1.5,48000.0,limiterLookingCurve,
+                  40.0,100.0,true)-1.0)<1.0e-12,
+                "slow compressor attack never fades the incoming transient");
       }
-      Require(firstTwoMsGain>0.90,
-              "compression transfer preserves the first 2 ms of a transient");
-      Require(settledGain<0.90,
-              "compression transfer still reaches its intended steady gain reduction");
+      double fastGain=1.0,slowGain=1.0;
+      for(int n=0;n<96;++n) {
+        fastGain=fastAttack.Process(0.8,48000.0,limiterLookingCurve,0.1,100.0,false);
+        slowGain=slowAttack.Process(0.8,48000.0,limiterLookingCurve,40.0,100.0,false);
+      }
+      Require(fastGain<slowGain,
+              "Attack controls how quickly compression engages after the transient");
+
+      for(int n=0;n<5000;++n)
+        fastGain=fastAttack.Process(1.5,48000.0,limiterLookingCurve,0.1,100.0,false);
+      Require(fastGain<0.99,
+              "compressor builds gain reduction on the decaying signal");
+      Require(std::abs(fastAttack.Process(1.5,48000.0,limiterLookingCurve,
+                0.1,100.0,true)-1.0)<1.0e-12,
+              "a new transient clears previous-tail gain reduction before the hit");
     }
 
     rydm::DynamicTransferCurve processor;
