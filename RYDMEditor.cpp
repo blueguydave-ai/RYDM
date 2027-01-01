@@ -591,7 +591,7 @@ public:
                      typeParameterBase+2,typeParameterBase+3}),
     mLabel(label?label:"COMPRESSION TRANSFER"),mPeakDb(peakDb),mOutputPeakDb(outputPeakDb)
   {
-    SetTooltip("Drag the threshold anchor horizontally. Drag the other white anchors in either direction. Drag an orange circular BEND handle vertically to curve even a flat segment (±4 range). Right-click a bend handle to cycle curve modes. Double-click empty graph space to add an anchor; double-click an optional anchor to remove it.");
+    SetTooltip("Drag the threshold anchor horizontally. Drag the other white anchors in either direction. Only segments above the threshold have an orange BEND handle; drag it vertically to curve the active compression contour, including flat segments (±4 range). Right-click it to cycle curve modes. Double-click empty graph space to add an anchor; double-click an optional anchor to remove it.");
   }
 
   void Draw(IGraphics& g) override
@@ -657,6 +657,10 @@ public:
     for(int i=0;i<nodeCount;++i)
       nodeY[i]=rydm::TransferCurve::EvaluateCompressor(nodeX[i],values.data());
     for(int i=0;i<nodeCount-1;++i) {
+        // Below-threshold transfer is deliberately unity; exposing a bend
+        // handle there creates a control that can move but cannot affect
+        // either the rendered compressor contour or the audio.
+        if(nodeX[i+1] <= values[2] + 1.0e-6) continue;
       const double midX=0.5*(nodeX[i]+nodeX[i+1]);
       const int curveType=static_cast<int>(std::round(values[14+i]));
       const double midY=rydm::TransferCurve::SegmentValue(
@@ -720,6 +724,10 @@ public:
       int cycleSegment=-1;
       double closestHandle=18.0*18.0;
       for(int i=0;i<nodeCount-1;++i) {
+        // Below-threshold transfer is deliberately unity; exposing a bend
+        // handle there creates a control that can move but cannot affect
+        // either the rendered compressor contour or the audio.
+        if(nodeX[i+1] <= values[2] + 1.0e-6) continue;
         const double midX=0.5*(nodeX[i]+nodeX[i+1]);
         const int curveType=static_cast<int>(std::round(values[14+i]));
         const double midY=rydm::TransferCurve::SegmentValue(
@@ -768,6 +776,10 @@ public:
     if(mDragKind==0) {
       double bestHandle=30.0*30.0;
       for(int i=0;i<nodeCount-1;++i) {
+        // Below-threshold transfer is deliberately unity; exposing a bend
+        // handle there creates a control that can move but cannot affect
+        // either the rendered compressor contour or the audio.
+        if(nodeX[i+1] <= values[2] + 1.0e-6) continue;
         const double midX=0.5*(nodeX[i]+nodeX[i+1]);
         const int curveType=static_cast<int>(std::round(values[14+i]));
         const double midY=rydm::TransferCurve::SegmentValue(
