@@ -178,9 +178,14 @@ int main()
   }
   {
     const double neutral[rydm::TransferCurve::kParameterCount]={
-      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,1.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
+    for(int i=0;i<=100;++i) {
+      const double x=static_cast<double>(i)/100.0;
+      Require(std::abs(rydm::TransferCurve::Evaluate(x,neutral)-x)<1.0e-9,
+              "default transfer curve is identity across the full input axis");
+    }
     // The host stores bend controls before optional point coordinates,
     // while the evaluator expects all five point pairs before the bends.
     // Verify that custom points and bends retain their distinct meanings.
