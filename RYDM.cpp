@@ -492,6 +492,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     double linked[3]={};
     for(int b=0;b<3;++b) { linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b])); bandInputPeak[b]=std::max(bandInputPeak[b],linked[b]); }
     double gains[3]={1.0,1.0,1.0};
+    bool transientActiveAny=false;
+    double compressorAttackMs=0.12,compressorReleaseMs=25.0;
+    if(fullTrack) {
+      compressorAttackMs=(mSmooth[kLowAttack]+mSmooth[kMidAttack]+mSmooth[kHighAttack])/3.0;
+      compressorReleaseMs=(mSmooth[kLowRelease]+mSmooth[kMidRelease]+mSmooth[kHighRelease])/3.0;
+    }
     for(int b=0;b<3;++b) {
       double sauce,bounce,tail,thresholdDb; int sauceShape,bounceShape,tailShape;
       if(fullTrack) {
@@ -516,6 +522,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const double envelopeSustain=fullTrack?mSmooth[sustainParams[b]]:0.0;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,
         thresholdDb,envelopeAttack,envelopeRelease,envelopeSustain);
+      const bool bandTransientActive=mBandDynamics[b].TransientActive();
+      if(selected && bandTransientActive) transientActiveAny=true;
       gains[b]=selected?bandGain:1.0;
       bandEnvelopeGainLast[b]=gains[b];
 
@@ -527,7 +535,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       bandPostEnvelopePeak[b]=std::max(bandPostEnvelopePeak[b],processedLinked);
       double curveParams[rydm::TransferCurve::kParameterCount]{};
       readCurve(2+b,curveParams);
-      const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
+      const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams,
+        envelopeAttack,envelopeRelease,bandTransientActive);
       bandCurveGainLast[b]=curveGain;
       bandOutputPeak[b]=std::max(bandOutputPeak[b],processedLinked*curveGain);
 
@@ -563,8 +572,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
 
     // Both envelope banks follow the live signal continuously. The selected
     // mode only chooses which already-current gain is applied to the audio.
-    const double individualGain=mIndividualCurve.Process(linkedWet,sr,individualCurve);
-    const double masterGain=mMasterCurve.Process(linkedWet,sr,masterCurve);
+    const double individualGain=mIndividualCurve.Process(linkedWet,sr,individualCurve,
+      compressorAttackMs,compressorReleaseMs,transientActiveAny);
+    const double masterGain=mMasterCurve.Process(linkedWet,sr,masterCurve,
+      compressorAttackMs,compressorReleaseMs,transientActiveAny);
     const double overallGain=fullTrack?masterGain:individualGain;
     for(int c=0;c<nOutChans;++c) {
       delayedWet[c]*=overallGain;
