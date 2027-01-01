@@ -469,6 +469,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     mDiagnostics.bandThresholdWeight[b].store(static_cast<float>(d.ThresholdWeight()),std::memory_order_relaxed);
     mDiagnostics.bandSauceGain[b].store(static_cast<float>(d.SauceGain()),std::memory_order_relaxed);
     mDiagnostics.bandReleaseGain[b].store(static_cast<float>(d.TailGain()),std::memory_order_relaxed);
+    mDiagnostics.bandSustainGain[b].store(static_cast<float>(d.SustainGain()),std::memory_order_relaxed);
+    mDiagnostics.bandSustainWeight[b].store(static_cast<float>(d.SustainWeight()),std::memory_order_relaxed);
     mDiagnostics.bandTailMask[b].store(static_cast<float>(d.TailMask()),std::memory_order_relaxed);
     mDiagnostics.bandTailAgeMs[b].store(static_cast<float>(1000.0*d.TailAgeSamples()/sr),std::memory_order_relaxed);
     mDiagnostics.bandCurveDetectorDb[b].store(static_cast<float>(c.DetectorLevelDb()),std::memory_order_relaxed);
@@ -517,7 +519,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   if(cpu>100.0f) mDiagnostics.overBudgetBlocks.fetch_add(1,std::memory_order_relaxed);
   mDiagnostics.cpuPercent.store(cpu,std::memory_order_relaxed);
   float previousPeak=mDiagnostics.cpuPeakPercent.load(std::memory_order_relaxed);
-  while(cpu>previousPeak && !mDiagnostics.cpuPeakPercent.compare_exchange_weak(
-      previousPeak,cpu,std::memory_order_relaxed)) {}
+  if(cpu>previousPeak && mDiagnostics.cpuPeakPercent.compare_exchange_strong(
+      previousPeak,cpu,std::memory_order_relaxed)) {
+    mDiagnostics.cpuPeakBlockFrames.store(static_cast<unsigned>(nFrames),std::memory_order_relaxed);
+    mDiagnostics.cpuPeakSampleRate.store(static_cast<float>(sr),std::memory_order_relaxed);
+  }
 }
 #endif
