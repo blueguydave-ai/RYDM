@@ -214,7 +214,7 @@ void RYDM::SavePresetCapture()
   OPENFILENAMEW dialog{};
   dialog.lStructSize=sizeof(dialog);
   dialog.hwndOwner=nullptr;
-  dialog.lpstrFilter=L"RYDM Preset Capture (*.ryp)\\0*.ryp\\0All Files (*.*)\\0*.*\\0\\0";
+  dialog.lpstrFilter=L"RYDM Preset Capture (*.ryp)\0*.ryp\0All Files (*.*)\0*.*\0\0";
   dialog.lpstrFile=selectedPath;
   dialog.nMaxFile=MAX_PATH;
   dialog.lpstrInitialDir=folder;
@@ -228,7 +228,7 @@ void RYDM::SavePresetCapture()
   base=base?base+1:selectedPath;
   wcsncpy_s(presetName,MAX_PATH,base,_TRUNCATE);
   wchar_t* extension=std::wcsrchr(presetName,L'.');
-  if(extension) *extension=L'\\0';
+  if(extension) *extension=L'\0';
 
   const int utf8Length=WideCharToMultiByte(CP_UTF8,0,presetName,-1,nullptr,0,nullptr,nullptr);
   std::string utf8Name;
@@ -242,27 +242,27 @@ void RYDM::SavePresetCapture()
   SYSTEMTIME now{};
   GetLocalTime(&now);
   std::ostringstream capture;
-  capture << "RYDM PRESET CAPTURE\\r\\n"
-          << "Name: " << utf8Name << "\\r\\n"
+  capture << "RYDM PRESET CAPTURE\r\n"
+          << "Name: " << utf8Name << "\r\n"
           << "Captured: " << now.wYear << "-"
           << std::setfill('0') << std::setw(2) << now.wMonth << "-"
           << std::setw(2) << now.wDay << " "
           << std::setw(2) << now.wHour << ":"
           << std::setw(2) << now.wMinute << ":"
-          << std::setw(2) << now.wSecond << "\\r\\n"
-          << "Plugin version: " << PLUG_VERSION_STR << "\\r\\n"
-          << "Parameter count: " << kNumParams << "\\r\\n"
-          << "All values below are the exact host parameter values at capture time.\\r\\n"
-          << "PARAMETERS (index | parameter name | raw value | displayed value)\\r\\n";
+          << std::setw(2) << now.wSecond << "\r\n"
+          << "Plugin version: " << PLUG_VERSION_STR << "\r\n"
+          << "Parameter count: " << kNumParams << "\r\n"
+          << "All values below are the exact host parameter values at capture time.\r\n"
+          << "PARAMETERS (index | parameter name | raw value | displayed value)\r\n";
   capture << std::setprecision(12);
   for(int p=0;p<kNumParams;++p) {
     WDL_String display;
     GetParam(p)->GetDisplayWithLabel(display);
     capture << "PARAM[" << p << "] | " << GetParam(p)->GetName()
             << " | " << GetParam(p)->Value()
-            << " | " << display.Get() << "\\r\\n";
+            << " | " << display.Get() << "\r\n";
   }
-  capture << "END PRESET CAPTURE\\r\\n\\r\\n";
+  capture << "END PRESET CAPTURE\r\n\r\n";
   const std::string data=capture.str();
 
   HANDLE presetFile=CreateFileW(selectedPath,GENERIC_WRITE,FILE_SHARE_READ,nullptr,
@@ -316,7 +316,7 @@ std::string RYDM::ReadPresetCaptureLog() const
     CloseHandle(file);
     return {};
   }
-  std::string contents(static_cast<size_t>(size.QuadPart),'\\0');
+  std::string contents(static_cast<size_t>(size.QuadPart),'\0');
   DWORD read=0;
   const BOOL ok=ReadFile(file,contents.data(),static_cast<DWORD>(contents.size()),&read,nullptr);
   CloseHandle(file);
