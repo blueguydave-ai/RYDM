@@ -8,13 +8,18 @@
 #include <cmath>
 #include <string>
 #include <chrono>
+#include <iomanip>
+#include <sstream>
 #ifdef _WIN32
   #ifndef NOMINMAX
     #define NOMINMAX
   #endif
   #include <windows.h>
+  #include <commdlg.h>
   #include <psapi.h>
+  #include <cwchar>
   #pragma comment(lib, "Psapi.lib")
+  #pragma comment(lib, "Comdlg32.lib")
 #endif
 
 namespace {
@@ -107,7 +112,10 @@ RYDM::RYDM(const InstanceInfo& info)
     mIndividualControls.clear();
     mFullTrackControls.clear();
     rydm_ui::AttachEditor(*g, mReactorControl, mInputWave.data(), mOutputWave.data(),
-                          &mWaveWrite, mCurvePeakDb.data(), &mOutputPeakDb, &mDiagnostics, mDiagnosticsControl, mIndividualControls, mFullTrackControls);
+                          &mWaveWrite, mCurvePeakDb.data(), &mOutputPeakDb, &mDiagnostics,
+                          [this]() { SavePresetCapture(); },
+                          [this]() { return ReadPresetCaptureLog(); },
+                          mDiagnosticsControl, mIndividualControls, mFullTrackControls);
     mLastUIMode=-1;
   };
 #endif
@@ -178,6 +186,145 @@ void RYDM::OnIdle()
   for(auto* c:mFullTrackControls) if(c) c->SetDirty(false);
   if(mReactorControl) mReactorControl->SetDirty(false);
   if(mDiagnosticsControl) mDiagnosticsControl->SetDirty(false);
+#endif
+}
+
+
+void RYDM::SavePresetCapture()
+{
+#ifdef _WIN32
+  wchar_t appData[MAX_PATH]{};
+  const DWORD appDataLength=GetEnvironmentVariableW(L"APPDATA",appData,MAX_PATH);
+  if(appDataLength==0 || appDataLength>=MAX_PATH) {
+    MessageBoxW(nullptr,L"RYDM could not locate your Windows AppData folder.",L"RYDM Preset Capture",MB_OK|MB_ICONERROR);
+    return;
+  }
+
+  wchar_t folder[MAX_PATH]{};
+  if(swprintf_s(folder,MAX_PATH,L"%s\\RYDM\\PresetCaptures",appData)<0) {
+    MessageBoxW(nullptr,L"RYDM could not prepare the preset folder.",L"RYDM Preset Capture",MB_OK|MB_ICONERROR);
+    return;
+  }
+  wchar_t root[MAX_PATH]{};
+  swprintf_s(root,MAX_PATH,L"%s\\RYDM",appData);
+  CreateDirectoryW(root,nullptr);
+  CreateDirectoryW(folder,nullptr);
+
+  wchar_t selectedPath[MAX_PATH]=L"New Preset.ryp";
+  OPENFILENAMEW dialog{};
+  dialog.lStructSize=sizeof(dialog);
+  dialog.hwndOwner=nullptr;
+  dialog.lpstrFilter=L"RYDM Preset Capture (*.ryp)\\0*.ryp\\0All Files (*.*)\\0*.*\\0\\0";
+  dialog.lpstrFile=selectedPath;
+  dialog.nMaxFile=MAX_PATH;
+  dialog.lpstrInitialDir=folder;
+  dialog.lpstrTitle=L"Name this RYDM preset capture";
+  dialog.lpstrDefExt=L"ryp";
+  dialog.Flags=OFN_PATHMUSTEXIST|OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR;
+  if(!GetSaveFileNameW(&dialog)) return;
+
+  wchar_t presetName[MAX_PATH]{};
+  const wchar_t* base=std::wcsrchr(selectedPath,L'\\');
+  base=base?base+1:selectedPath;
+  wcsncpy_s(presetName,MAX_PATH,base,_TRUNCATE);
+  wchar_t* extension=std::wcsrchr(presetName,L'.');
+  if(extension) *extension=L'\\0';
+
+  const int utf8Length=WideCharToMultiByte(CP_UTF8,0,presetName,-1,nullptr,0,nullptr,nullptr);
+  std::string utf8Name;
+  if(utf8Length>1) {
+    utf8Name.resize(static_cast<size_t>(utf8Length));
+    WideCharToMultiByte(CP_UTF8,0,presetName,-1,utf8Name.data(),utf8Length,nullptr,nullptr);
+    utf8Name.resize(static_cast<size_t>(utf8Length-1));
+  }
+  if(utf8Name.empty()) utf8Name="Unnamed Preset";
+
+  SYSTEMTIME now{};
+  GetLocalTime(&now);
+  std::ostringstream capture;
+  capture << "RYDM PRESET CAPTURE\\r\\n"
+          << "Name: " << utf8Name << "\\r\\n"
+          << "Captured: " << now.wYear << "-"
+          << std::setfill('0') << std::setw(2) << now.wMonth << "-"
+          << std::setw(2) << now.wDay << " "
+          << std::setw(2) << now.wHour << ":"
+          << std::setw(2) << now.wMinute << ":"
+          << std::setw(2) << now.wSecond << "\\r\\n"
+          << "Plugin version: " << PLUG_VERSION_STR << "\\r\\n"
+          << "Parameter count: " << kNumParams << "\\r\\n"
+          << "All values below are the exact host parameter values at capture time.\\r\\n"
+          << "PARAMETERS (index | parameter name | raw value | displayed value)\\r\\n";
+  capture << std::setprecision(12);
+  for(int p=0;p<kNumParams;++p) {
+    WDL_String display;
+    GetParam(p)->GetDisplayWithLabel(display);
+    capture << "PARAM[" << p << "] | " << GetParam(p)->GetName()
+            << " | " << GetParam(p)->Value()
+            << " | " << display.Get() << "\\r\\n";
+  }
+  capture << "END PRESET CAPTURE\\r\\n\\r\\n";
+  const std::string data=capture.str();
+
+  HANDLE presetFile=CreateFileW(selectedPath,GENERIC_WRITE,FILE_SHARE_READ,nullptr,
+                                CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(presetFile==INVALID_HANDLE_VALUE) {
+    MessageBoxW(nullptr,L"RYDM could not write this preset capture file.",L"RYDM Preset Capture",MB_OK|MB_ICONERROR);
+    return;
+  }
+  DWORD written=0;
+  const BOOL presetWritten=WriteFile(presetFile,data.data(),static_cast<DWORD>(data.size()),&written,nullptr);
+  CloseHandle(presetFile);
+  if(!presetWritten || written!=data.size()) {
+    MessageBoxW(nullptr,L"The preset file could not be written completely.",L"RYDM Preset Capture",MB_OK|MB_ICONERROR);
+    return;
+  }
+
+  wchar_t logPath[MAX_PATH]{};
+  swprintf_s(logPath,MAX_PATH,L"%s\\Preset Captures.log",folder);
+  HANDLE logFile=CreateFileW(logPath,FILE_APPEND_DATA,FILE_SHARE_READ,nullptr,
+                             OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(logFile==INVALID_HANDLE_VALUE) {
+    MessageBoxW(nullptr,L"The preset file was saved, but RYDM could not update the combined capture log.",L"RYDM Preset Capture",MB_OK|MB_ICONWARNING);
+    return;
+  }
+  written=0;
+  const BOOL logWritten=WriteFile(logFile,data.data(),static_cast<DWORD>(data.size()),&written,nullptr);
+  CloseHandle(logFile);
+  if(!logWritten || written!=data.size()) {
+    MessageBoxW(nullptr,L"The preset file was saved, but the combined capture log could not be completed.",L"RYDM Preset Capture",MB_OK|MB_ICONWARNING);
+    return;
+  }
+  MessageBoxW(nullptr,L"Preset settings captured successfully. You can save more presets, then use LOG > COPY LOG to copy the complete collection.",L"RYDM Preset Capture",MB_OK|MB_ICONINFORMATION);
+#endif
+}
+
+std::string RYDM::ReadPresetCaptureLog() const
+{
+#ifdef _WIN32
+  wchar_t appData[MAX_PATH]{};
+  const DWORD length=GetEnvironmentVariableW(L"APPDATA",appData,MAX_PATH);
+  if(length==0 || length>=MAX_PATH) return {};
+  wchar_t path[MAX_PATH]{};
+  wchar_t folder[MAX_PATH]{};
+  if(swprintf_s(folder,MAX_PATH,L"%s\\RYDM\\PresetCaptures",appData)<0) return {};
+  if(swprintf_s(path,MAX_PATH,L"%s\\Preset Captures.log",folder)<0) return {};
+  HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,
+                          OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(file==INVALID_HANDLE_VALUE) return {};
+  LARGE_INTEGER size{};
+  if(!GetFileSizeEx(file,&size) || size.QuadPart<=0 || size.QuadPart>64LL*1024LL*1024LL) {
+    CloseHandle(file);
+    return {};
+  }
+  std::string contents(static_cast<size_t>(size.QuadPart),'\\0');
+  DWORD read=0;
+  const BOOL ok=ReadFile(file,contents.data(),static_cast<DWORD>(contents.size()),&read,nullptr);
+  CloseHandle(file);
+  if(!ok) return {};
+  contents.resize(read);
+  return contents;
+#else
+  return {};
 #endif
 }
 
