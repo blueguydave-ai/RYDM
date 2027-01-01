@@ -180,7 +180,7 @@ public:
     const double transientGain = 1.0 + mAttackWeight * (attackGain - 1.0);
     // Sustain shapes the body after the leading transient; its transition is
     // smoothed so changing the ADSR stage does not create a gain discontinuity.
-    const double sustainTarget=1.0-transientMask;
+    const double sustainTarget=(mFastEnv>1.0e-5)?(1.0-transientMask):0.0;
     mSustainWeight+=mSustainSlew*(sustainTarget-mSustainWeight);
     const double sustainLinear=std::pow(10.0,Clamp(sustainDb,-24.0,12.0)/20.0);
     const double sustainGain=1.0+mSustainWeight*(sustainLinear-1.0);
