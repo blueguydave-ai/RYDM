@@ -121,7 +121,7 @@ void RYDM::OnReset()
   for(auto& curve : mBandCurve) curve.Reset();
   mIndividualCurve.Reset();
   mMasterCurve.Reset();
-  mOversampler = RYDMChilliOversampler{};
+  mSaturator = RYDMChilliSaturator{};
   mLimiter = RYDMLookaheadLimiter{};
   for(auto& v : mInputWave) v.store(0.0f,std::memory_order_relaxed);
   for(auto& v : mOutputWave) v.store(0.0f,std::memory_order_relaxed);
@@ -250,7 +250,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
   double bandPostEnvelopePeak[3]={},bandEnvelopeGainLast[3]={1.0,1.0,1.0};
   double bandCurveGainLast[3]={1.0,1.0,1.0};
-  double blockInputPeak=0.0,blockOutputPeak=0.0;
+  double blockInputPeak=0.0,blockOutputPeak=0.0,blockLimiterMinGain=1.0;
   double saturationInputPeak=0.0,saturationOutputPeak=0.0,preLimiterPeak=0.0;
   uint64_t blockNonFinite=0,blockOverCeiling=0;
   double stageNs[4]={}; uint64_t profiledSamples=0;
@@ -374,7 +374,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     // the final stage after the three independent band curves.
     for(int c=0;c<nOutChans;++c)
       saturationInputPeak=std::max(saturationInputPeak,std::abs(wet[c]));
-    mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
+    mSaturator.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
     for(int c=0;c<nOutChans;++c)
       saturationOutputPeak=std::max(saturationOutputPeak,std::abs(delayedWet[c]));
     const double linkedWet=std::max(std::abs(delayedWet[0]),
@@ -395,7 +395,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       preLimiterPeak=std::max(preLimiterPeak,std::abs(delayedWet[c]));
     }
     if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[2]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
-    mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
+    mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);\n    blockLimiterMinGain=std::min(blockLimiterMinGain,mLimiter.Gain());
     // Measure the exact sample values handed to the host (after conversion
     // to the plugin's output sample type), not the higher-precision temporary.
     double actualOutputPeak=0.0;
@@ -502,6 +502,9 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   mDiagnostics.saturationInputPeakDb.store(peakDb(saturationInputPeak),std::memory_order_relaxed);
   mDiagnostics.saturationOutputPeakDb.store(peakDb(saturationOutputPeak),std::memory_order_relaxed);
   mDiagnostics.preLimiterPeakDb.store(peakDb(preLimiterPeak),std::memory_order_relaxed);
+  mDiagnostics.limiterMinGain.store(static_cast<float>(blockLimiterMinGain),std::memory_order_relaxed);
+  mDiagnostics.limiterGainReductionDb.store(static_cast<float>(
+    20.0*std::log10(std::max(blockLimiterMinGain,1.0e-12))),std::memory_order_relaxed);
   mDiagnostics.postLimiterPeakDb.store(peakDb(blockOutputPeak),std::memory_order_relaxed);
   mDiagnostics.blockPeakDeltaDb.store(peakDb(blockOutputPeak)-peakDb(blockInputPeak),std::memory_order_relaxed);
   mDiagnostics.nonFiniteSamples.fetch_add(blockNonFinite,std::memory_order_relaxed);
