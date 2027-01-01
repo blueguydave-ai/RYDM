@@ -394,6 +394,18 @@ int main()
       Require(fastGain<slowGain,
               "Attack controls how quickly compression engages after the transient");
 
+      rydm::DynamicTransferCurve fastRelease,slowRelease;
+      for(int n=0;n<128;++n) {
+        fastRelease.Process(1.5,48000.0,limiterLookingCurve,1.0,5.0,true);
+        slowRelease.Process(1.5,48000.0,limiterLookingCurve,1.0,500.0,true);
+      }
+      for(int n=0;n<480;++n) {
+        fastRelease.Process(0.5,48000.0,limiterLookingCurve,1.0,5.0,false);
+        slowRelease.Process(0.5,48000.0,limiterLookingCurve,1.0,500.0,false);
+      }
+      Require(fastRelease.DetectorLevelDb()<slowRelease.DetectorLevelDb()-10.0,
+              "Release controls how quickly the falling compressor envelope recovers");
+
       for(int n=0;n<5000;++n)
         fastGain=fastAttack.Process(1.5,48000.0,limiterLookingCurve,0.1,100.0,false);
       Require(fastGain<0.99,
