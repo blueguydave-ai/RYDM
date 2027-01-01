@@ -181,6 +181,32 @@ int main()
       0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
       0.0,0.0,0.0,0.0,0.50,0.50,0.50,0.50
     };
+    // The host stores bend controls before optional point coordinates,
+    // while the evaluator expects all five point pairs before the bends.
+    // Verify that custom points and bends retain their distinct meanings.
+    const double hostControls[rydm::TransferCurve::kParameterCount]={
+      0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
+      0.50,0.50,0.50,0.50,
+      0.25,0.10,0.45,0.40,
+      0.0,0.0,0.0,0.0
+    };
+    double packedCurve[rydm::TransferCurve::kParameterCount]{};
+    rydm::TransferCurve::PackControlValues(hostControls,packedCurve);
+    Require(std::abs(packedCurve[6]-0.25)<1.0e-12 &&
+            std::abs(packedCurve[7]-0.10)<1.0e-12 &&
+            std::abs(packedCurve[8]-0.45)<1.0e-12 &&
+            std::abs(packedCurve[9]-0.40)<1.0e-12 &&
+            std::abs(packedCurve[10]-0.50)<1.0e-12 &&
+            std::abs(packedCurve[13]-0.50)<1.0e-12,
+            "host curve packing keeps optional points separate from neutral bends");
+    double packedX[5]{},packedY[5]{}; int packedCount=0;
+    rydm::TransferCurve::GetPoints(packedCurve,packedX,packedY,packedCount);
+    Require(packedCount==5 && std::abs(packedX[1]-0.25)<1.0e-12 &&
+            std::abs(packedY[1]-0.10)<1.0e-12 &&
+            std::abs(packedX[2]-0.45)<1.0e-12 &&
+            std::abs(packedY[2]-0.40)<1.0e-12,
+            "packed optional anchors remain editable and are sorted by input level");
+
     Require(std::abs(rydm::TransferCurve::Evaluate(0.0,neutral)-0.0)<1.0e-10 &&
             std::abs(rydm::TransferCurve::Evaluate(2.0/3.0,neutral)-2.0/3.0)<1.0e-10 &&
             std::abs(rydm::TransferCurve::Evaluate(1.0,neutral)-2.0/3.0)<1.0e-10,
