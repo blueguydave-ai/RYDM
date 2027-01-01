@@ -192,7 +192,7 @@ private:
         "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\r\n"
         "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\r\n"
         "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\r\n"
-        "Sustain stage gain: %.6f | Sustain weight: %.5f\r\n",
+        "Sustain stage gain: %.6f | Sustain weight: %.5f\r\n"
         "Band curve detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS\r\n"
         "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\r\n",
         name,mStats->bandInputPeak[b].load(std::memory_order_relaxed),
@@ -246,7 +246,7 @@ private:
         mStats->bandControlInputs[b][6].load(std::memory_order_relaxed));
       if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
       n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "  ENVELOPE ADSR: Attack %.2f ms | Release %.1f ms | Sustain %.2f dB\\r\\n",
+        "  ENVELOPE ADSR: Attack %.2f ms | Release %.1f ms | Sustain %.2f dB\r\n",
         mStats->bandControlInputs[b][7].load(std::memory_order_relaxed),
         mStats->bandControlInputs[b][8].load(std::memory_order_relaxed),
         mStats->bandControlInputs[b][9].load(std::memory_order_relaxed));
@@ -354,7 +354,7 @@ public:
     g.FillRect(kOrange,IRECT(mButtonRECT.L,mButtonRECT.T,mButtonRECT.L+3.f,mButtonRECT.B));
     g.DrawRect(IColor(190,106,109,112),mButtonRECT,nullptr,1.f);
     g.DrawText(IText(10.f,kText,"Roboto-Regular",EAlign::Near),
-               mTargetOpen?"ADVANCED CONTROLS   -":"ADVANCED CONTROLS   +",
+               mTargetOpen?"ADSR + SHAPES   -":"ADSR + SHAPES   +",
                IRECT(mButtonRECT.L+12.f,mButtonRECT.T,mButtonRECT.R-26.f,mButtonRECT.B));
     const float cx=mButtonRECT.R-13.f,cy=(mButtonRECT.T+mButtonRECT.B)*0.5f;
     if(mTargetOpen) {
@@ -1008,6 +1008,8 @@ void AttachEditor(IGraphics& g,
     const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
     const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
     const int adsrParams[3]={attackParams[band],releaseParams[band],sustainParams[band]};
+    // Keep ADSR parameters individually exposed per band. These controls are
+    // opened with the clearly labelled "ADSR + SHAPES" row beneath each band.
     const char* adsrNames[3]={"ATTACK","RELEASE","SUSTAIN"};
     for(int a=0;a<3;++a) {
       const IRECT knobRect(x+2.f+a*59.f,685.f,x+56.f+a*59.f,733.f);
