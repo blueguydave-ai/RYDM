@@ -86,9 +86,14 @@ public:
     releaseMs=Clamp(releaseMs,5.0,2000.0);
     if(std::abs(attackMs-mEnvelopeAttackMs)>0.001) { mEnvelopeAttackMs=attackMs; mFastAttack=OnePole(attackMs*0.001,sr); }
     if(std::abs(releaseMs-mEnvelopeReleaseMs)>0.01) { mEnvelopeReleaseMs=releaseMs; mFastRelease=OnePole(releaseMs*0.001,sr); }
-    const double fastCoeff = linkedMagnitude > mFastEnv ? mFastAttack : mFastRelease;
+    // Capture every rising sample immediately. Attack timing belongs to the
+    // shaping contour, not the onset detector: smoothing this detector makes
+    // fresh hits swell in after silence or an earlier tail.
+    if(linkedMagnitude > mFastEnv)
+      mFastEnv = linkedMagnitude;
+    else
+      mFastEnv += mFastRelease * (linkedMagnitude - mFastEnv);
     const double slowCoeff = linkedMagnitude > mSlowEnv ? mSlowAttack : mSlowRelease;
-    mFastEnv += fastCoeff * (linkedMagnitude - mFastEnv);
     mSlowEnv += slowCoeff * (linkedMagnitude - mSlowEnv);
 
     // Reuse the existing fast band envelope: it captures short transients
@@ -118,6 +123,10 @@ public:
       mTailAge = 0.0;
       // Do not hard-reset the gain. Re-arm smoothly to prevent retrigger clicks.
       mTailGainTarget = 1.0;
+      // A confirmed onset is already present in the current sample. Start its
+      // Sauce response at the detected mask immediately; do not ramp it in
+      // behind the audio and create a softened/swelling first hit.
+      mAttackWeight = std::max(mAttackWeight, transientMask);
       const double eventLevelDb=20.0*std::log10(std::max({mFastEnv,linkedMagnitude,1.0e-9}));
       mEventThresholdWeight = ThresholdWeightDb(eventLevelDb,thresholdDb);
       mArmed = false;
