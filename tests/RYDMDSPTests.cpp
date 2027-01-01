@@ -401,6 +401,17 @@ int main()
       Require(std::abs(fastAttack.Process(1.5,48000.0,limiterLookingCurve,
                 0.1,100.0,true)-1.0)<1.0e-12,
               "a new transient clears previous-tail gain reduction before the hit");
+      for(int n=0;n<96;++n)
+        fastGain=fastAttack.Process(0.8,48000.0,limiterLookingCurve,0.1,100.0,false);
+      const double quieterHitGain=fastAttack.Process(0.8,48000.0,
+        limiterLookingCurve,0.1,100.0,true);
+      Require(std::abs(quieterHitGain-1.0)<1.0e-12 &&
+              std::abs(fastAttack.DetectorLevelDb()-20.0*std::log10(0.8))<1.0e-6,
+              "a quieter new transient resets the previous louder hit's detector history");
+      for(int n=0;n<4800;++n)
+        fastGain=fastAttack.Process(0.4,48000.0,limiterLookingCurve,0.1,100.0,false);
+      Require(fastGain>0.99,
+              "a quieter below-threshold tail is not compressed by the previous hit");
 
       // Exercise the real per-band onset detector feeding the compressor's
       // one-way transient protection, rather than only injecting a test flag.
