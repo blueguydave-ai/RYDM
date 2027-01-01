@@ -353,10 +353,13 @@ public:
     const double sr=std::max(8000.0,std::isfinite(sampleRate)?sampleRate:48000.0);
     if(sr!=mSampleRate) {
       mSampleRate=sr;
-      mDetectorAttack=OnePole(0.0015,sr);
+      // Detect peaks quickly, but let the initial transient pass before
+      // compression gain reduction develops. This is a compressor attack,
+      // not a transient attenuator.
+      mDetectorAttack=OnePole(0.00015,sr);
       mDetectorRelease=OnePole(0.080,sr);
-      mGainAttack=OnePole(0.0015,sr);
-      mGainRelease=OnePole(0.0060,sr);
+      mGainAttack=OnePole(0.0080,sr);
+      mGainRelease=OnePole(0.0600,sr);
       mGateClose=OnePole(0.0400,sr);
       mGateOpen=OnePole(0.0010,sr);
     }
