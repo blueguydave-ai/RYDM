@@ -724,7 +724,7 @@ public:
         const double midX=0.5*(nodeX[i]+nodeX[i+1]);
         const int curveType=static_cast<int>(std::round(values[14+i]));
         const double midY=rydm::TransferCurve::SegmentValue(
-          0.5,nodeY[i],nodeY[i+1],values[10+i]*2.0-1.0,curveType);
+          0.5,nodeY[i],nodeY[i+1],values[10+i]*8.0-4.0,curveType);
         const double px=plot.L+midX*width,py=plot.B-midY*height;
         const double dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
         if(d2<closestHandle) { closestHandle=d2; cycleSegment=i; }

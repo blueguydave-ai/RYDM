@@ -249,10 +249,10 @@ int main()
             "default envelope anchors form a neutral identity diagonal");
     Require(rydm::TransferCurve::DbToGraph(-INFINITY)==0.0 &&
             std::abs(rydm::TransferCurve::GraphToDb(2.0/3.0))<1.0e-10 &&
-            std::abs(rydm::TransferCurve::GraphToDb(1.0)-9.0)<1.0e-10,
+            std::abs(rydm::TransferCurve::GraphToDb(1.0)-18.0)<1.0e-10,
             "companded graph maps silence to -infinity, unity to 0 dB and top to +9 dB");
     double previousPosition=0.0;
-    for(double db : {-120.0,-60.0,-36.0,-18.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0}) {
+    for(double db : {-120.0,-60.0,-36.0,-18.0,-9.0,-6.0,-3.0,0.0,3.0,6.0,9.0,12.0,18.0}) {
       const double position=rydm::TransferCurve::DbToGraph(db);
       Require(position>previousPosition && position<=1.0,
               "companded dB scale remains ordered across the full audio range");
@@ -358,7 +358,7 @@ int main()
 
     // The curve is a compressor transfer, not a volume shaper or limiter:
     // below P2 it is unity; above P2 it attenuates without boosting and keeps
-    // a finite maximum ratio of 8:1 rather than flattening to a ceiling.
+    // a finite maximum ratio of 32:1 rather than flattening to a ceiling.
     {
       const double limiterLookingCurve[rydm::TransferCurve::kParameterCount]={
         0.0,0.0,2.0/3.0,2.0/3.0,1.0,2.0/3.0,
@@ -371,7 +371,7 @@ int main()
       const double limitedLookingOutput=rydm::TransferCurve::EvaluateCompressor(
         1.0,limiterLookingCurve);
       const double outputDb=rydm::TransferCurve::GraphToDb(limitedLookingOutput);
-      Require(outputDb>0.0 && outputDb<9.0 &&
+      Require(outputDb>0.0 && outputDb<18.0 &&
               std::abs(outputDb-0.5625)<1.0e-6,
               "flat user curve is bounded to finite 32:1 compression, not limiting");
       Require(rydm::TransferCurve::EvaluateCompressor(1.0,limiterLookingCurve)<1.0,
