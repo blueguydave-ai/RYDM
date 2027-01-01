@@ -461,7 +461,7 @@ int main()
   {
     // Saturation must preserve small-signal gain instead of adding a hidden
     // level boost when the drive is close to unity.
-    RYDMChilliOversampler oversampler;
+    RYDMChilliSaturator oversampler;
     const double input[2]={0.01,0.01};
     double output[2]={};
     for(int n=0;n<64;++n)
@@ -470,19 +470,48 @@ int main()
             std::abs(output[1]-0.01)<1.0e-4,
             "near-zero saturation preserves small-signal level");
 
-    RYDMChilliOversampler peakOversampler;
+    RYDMChilliSaturator peakOversampler;
     const double peakInput[2]={1.0,1.0};
     for(int n=0;n<64;++n)
       peakOversampler.ProcessFrame(peakInput,2,10.0,true,output);
     Require(output[0]<0.35 && output[0]>0.25,
             "maximum saturation audibly rounds high-level peaks");
 
-    RYDMChilliOversampler quietOversampler;
+    RYDMChilliSaturator quietOversampler;
     const double quietInput[2]={0.12589254117941673,0.12589254117941673};
     for(int n=0;n<64;++n)
       quietOversampler.ProcessFrame(quietInput,2,10.0,true,output);
     Require(output[0]<quietInput[0]*0.97 && output[0]>quietInput[0]*0.90,
             "maximum saturation remains audible on quiet -18 dBFS material");
+  }
+  {
+    // Saturation must not smear transients or introduce the high-frequency
+    // attenuation caused by averaging linearly interpolated phases.
+    for(const double frequency : {100.0, 1000.0, 8000.0, 16000.0, 20000.0}) {
+      RYDMChilliSaturator saturator;
+      double input[2]{}, output[2]{};
+      double inEnergy=0.0,outEnergy=0.0;
+      for(int n=0;n<48000;++n) {
+        input[0]=input[1]=0.01*std::sin(2.0*3.141592653589793*frequency*n/48000.0);
+        saturator.ProcessFrame(input,2,10.0,true,output);
+        if(n>=12000) {
+          inEnergy+=input[0]*input[0];
+          outEnergy+=output[0]*output[0];
+        }
+      }
+      const double ratio=std::sqrt(outEnergy/inEnergy);
+      Require(ratio>0.999 && ratio<1.001,
+              "low-level saturation does not low-pass or attenuate high-frequency material");
+    }
+    RYDMChilliSaturator transient;
+    const double impulse[2]={0.5,0.5}, silence[2]={0.0,0.0};
+    double shaped[2]{};
+    transient.ProcessFrame(impulse,2,1.0001,true,shaped);
+    Require(std::abs(shaped[0]-0.5)<1.0e-6,
+            "near-neutral saturation preserves the first transient sample without added delay");
+    transient.ProcessFrame(silence,2,1.0001,true,shaped);
+    Require(std::abs(shaped[0])<1.0e-12,
+            "saturation does not smear a transient into following samples");
   }
   {
     // Saturation + linked lookahead limiting must remain finite and respect
@@ -498,7 +527,7 @@ int main()
       oversampler.ProcessFrame(in,2,5.0,true,saturated);
       limiter.ProcessFrame(saturated,2,ceiling,release,out);
       Require(std::isfinite(out[0])&&std::isfinite(out[1]),
-              "oversampler and limiter output remain finite");
+              "saturator and limiter output remain finite");
       Require(std::abs(out[0])<=ceiling+1.0e-9&&std::abs(out[1])<=ceiling+1.0e-9,
               "linked limiter respects the peak ceiling");
     }
