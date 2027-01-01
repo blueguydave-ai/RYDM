@@ -452,7 +452,7 @@ public:
       // the way down. Gain reduction is separately timed by the user Attack.
       mDetectorRelease=OnePole(0.100,sr);
       mGainAttack=OnePole(0.0060,sr);
-      mGainRelease=OnePole(0.0600,sr);
+      mGainRelease=OnePole(0.0005,sr);
       mGateClose=OnePole(0.0400,sr);
       mGateOpen=OnePole(0.0010,sr);
       mAttackMs=mReleaseMs=-1.0; // Rebuild user-time coefficients at the new sample rate.
@@ -476,7 +476,10 @@ public:
     }
     if(std::abs(releaseMs-mReleaseMs)>0.01) {
       mReleaseMs=releaseMs;
-      mGainRelease=OnePole(releaseMs*0.001,sr);
+      // Release shapes the one-way detector decay; a short gain smoother
+      // follows that moving target without adding a second long release.
+      mDetectorRelease=OnePole(releaseMs*0.001,sr);
+      mGainRelease=OnePole(0.0005,sr);
     }
     const double levelDb=20.0*std::log10(std::max(mPeakEnvelope,1.0e-12));
     const double inputX=TransferCurve::DbToGraph(levelDb);
