@@ -291,8 +291,8 @@ public:
   {
     const double low=Clamp01(GetValue(0));
     const double high=Clamp01(GetValue(1));
-    const double left=mBand==0?0.0:low;
-    const double right=mBand==2?1.0:high;
+    const double left=mBand==0?0.0:(mBand==2?high:low);
+    const double right=mBand==2?1.0:(mBand==0?low:high);
     const float trackL=mRECT.L+8.f,trackR=mRECT.R-8.f;
     const float trackY=mRECT.T+29.f;
     const float width=std::max(1.f,trackR-trackL);
@@ -320,8 +320,8 @@ public:
     const double high=Clamp01(GetValue(1));
     const float trackL=mRECT.L+8.f,trackR=mRECT.R-8.f;
     const float width=std::max(1.f,trackR-trackL);
-    const float xL=trackL+static_cast<float>(mBand==0?0.0:low)*width;
-    const float xR=trackL+static_cast<float>(mBand==2?1.0:high)*width;
+    const float xL=trackL+static_cast<float>(mBand==0?0.0:(mBand==2?high:low))*width;
+    const float xR=trackL+static_cast<float>(mBand==2?1.0:(mBand==0?low:high))*width;
     mStartX=x;
     mStartLow=low;
     mStartHigh=high;
@@ -343,11 +343,11 @@ public:
     const double delta=(x-mStartX)/width;
     constexpr double minGap=0.035;
     if(mBand==0) {
-      const double right=Clamp01(mStartHigh+delta);
-      SetValueFromUserInput(std::max(minGap,right),1);
+      const double right=Clamp01(mStartLow+delta);
+      SetValueFromUserInput(std::max(minGap,right),0);
     } else if(mBand==2) {
-      const double left=Clamp01(mStartLow+delta);
-      SetValueFromUserInput(std::min(1.0-minGap,left),0);
+      const double left=Clamp01(mStartHigh+delta);
+      SetValueFromUserInput(std::min(1.0-minGap,left),1);
     } else if(mDragMode==1) {
       SetValueFromUserInput(Clamp01(std::min(mStartHigh-minGap,mStartLow+delta)),0);
     } else if(mDragMode==2) {
