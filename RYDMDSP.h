@@ -99,6 +99,7 @@ public:
     const double transientMask = Clamp((relativeRise - 0.44) / 0.90, 0.0, 1.0);
     const bool transientOn = transientMask > 0.22 && mFastEnv > 1.0e-5;
     const bool newTransient = transientOn && mArmed && mSamplesSinceTransient >= 0.002 * sr;
+    mLastTransient = newTransient; if(newTransient) ++mTransientCount; mLastTransientMask = transientMask;
 
     if (newTransient)
     {
@@ -177,6 +178,7 @@ public:
     const double effectiveTailMask=mTailMask*(1.0-transientMask);
     const double releaseGain = (effectiveTailMask < 1.0e-7 || std::abs(mTailGain - 1.0) < 1.0e-7)
       ? 1.0 : 1.0 + effectiveTailMask * (mTailGain - 1.0);
+    mLastTransientGain = transientGain; mLastReleaseGain = releaseGain;
 
     // mAttackWeight already applies the selected Sauce attack/release contour.
     // A second 3 ms gain smoother was blunting every transient, especially
@@ -186,9 +188,22 @@ public:
     return input*transientGain*releaseGain;
   }
 
+  double FastEnvelope() const { return mFastEnv; }
+  double SlowEnvelope() const { return mSlowEnv; }
+  double DetectedPeak() const { return mPeak; }
+  double TransientMask() const { return mLastTransientMask; }
+  double ThresholdWeight() const { return mEventThresholdWeight; }
+  double SauceGain() const { return mLastTransientGain; }
+  double TailGain() const { return mLastReleaseGain; }
+  double TailMask() const { return mTailMask; }
+  double TailAgeSamples() const { return mTailAge; }
+  bool TailActive() const { return mTailActive; }
+  uint64_t TransientCount() const { return mTransientCount; }
+
   void Reset()
   {
     mFastEnv = mSlowEnv = mPeak = mTailAge = mAttackWeight = 0.0;
+    mLastTransientMask=0.0; mLastTransientGain=mLastReleaseGain=1.0; mLastTransient=false; mTransientCount=0;
     mThresholdWeight = mEventThresholdWeight = 0.0;
     mTailGain = mTailGainTarget = 1.0;
     mTailMask = 0.0;
@@ -207,7 +222,9 @@ private:
   double mThresholdWeight = 0.0, mEventThresholdWeight = 0.0;
   double mThresholdWeightAttack = 0.0, mThresholdWeightRelease = 0.0;
   std::array<double,3> mSauceAttack{}, mSauceRelease{};
-  bool mTailActive = false, mArmed = true;
+  bool mTailActive = false, mArmed = true, mLastTransient=false;
+  double mLastTransientMask=0.0, mLastTransientGain=1.0, mLastReleaseGain=1.0;
+  uint64_t mTransientCount=0;
 };
 
 // Editable input/output transfer envelope. Its companded amplitude axes
@@ -381,6 +398,7 @@ public:
       TransferCurve::IsFloorSegment(inputX,curve);
     const double requestedGainDb=!activeSignal ? 0.0 :
       (gateActive ? -144.0 : Clamp(outputDb-levelDb,-144.0,36.0));
+    mLastInputX=inputX; mLastOutputY=outputY; mLastRequestedGainDb=requestedGainDb;
 
     // Compressor gain reduction is fast and recovery is slower. A gate uses
     // the opposite timing: close gradually to avoid clicks, then open quickly
@@ -403,13 +421,20 @@ public:
     return Clamp(std::pow(10.0,mGainDb/20.0),0.0,64.0);
   }
 
-  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; mGateRecovering=false; }
+  double DetectorLevelDb() const { return 20.0*std::log10(std::max(mPeakEnvelope,1.0e-12)); }
+  double CurveInputPosition() const { return mLastInputX; }
+  double CurveOutputPosition() const { return mLastOutputY; }
+  double RequestedGainDb() const { return mLastRequestedGainDb; }
+  double AppliedGainDb() const { return mGainDb; }
+  bool GateActive() const { return mGateActive; }
+  void Reset() { mPeakEnvelope=0.0; mGainDb=0.0; mGateActive=false; mGateRecovering=false; mLastInputX=0.0; mLastOutputY=0.0; mLastRequestedGainDb=0.0; }
 
 private:
   double mSampleRate=0.0,mPeakEnvelope=0.0,mGainDb=0.0;
   double mDetectorAttack=0.0,mDetectorRelease=0.0;
   double mGainAttack=0.0,mGainRelease=0.0,mGateClose=0.0,mGateOpen=0.0;
   bool mGateActive=false,mGateRecovering=false;
+  double mLastInputX=0.0,mLastOutputY=0.0,mLastRequestedGainDb=0.0;
 };
 
 // Linkwitz-Riley 4th-order complementary crossovers. The low/high outputs
