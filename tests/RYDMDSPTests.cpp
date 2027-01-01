@@ -532,6 +532,26 @@ int main()
               "linked limiter respects the peak ceiling");
     }
   }
+  {
+    // The limiter must remain exactly transparent below its ceiling, expose
+    // real gain reduction when required, and recover instead of latching down.
+    RYDMLookaheadLimiter limiter;
+    const double release=1.0-std::exp(-1.0/(0.080*48000.0));
+    double input[2]={0.5,0.5}, output[2]{};
+    for(int n=0;n<128;++n)
+      limiter.ProcessFrame(input,2,1.0,release,output);
+    Require(std::abs(limiter.Gain()-1.0)<1.0e-12,
+            "limiter adds no gain reduction to material below 0 dBFS");
+    input[0]=input[1]=2.0;
+    limiter.ProcessFrame(input,2,1.0,release,output);
+    Require(limiter.Gain()<=0.5000001,
+            "lookahead limiter reports gain reduction for over-ceiling peaks");
+    input[0]=input[1]=0.25;
+    for(int n=0;n<24000;++n)
+      limiter.ProcessFrame(input,2,1.0,release,output);
+    Require(limiter.Gain()>0.999,
+            "limiter recovers to unity after the over-ceiling transient");
+  }
   std::cout<<"RYDM DSP regression tests passed.\n";
   return 0;
 }
