@@ -63,6 +63,8 @@ enum EParams
   RYDM_CURVE_TYPE_PARAM_BLOCK(kMidCurve)
   RYDM_CURVE_TYPE_PARAM_BLOCK(kHighCurve)
 #undef RYDM_CURVE_TYPE_PARAM_BLOCK
+  // Log-frequency crossover positions shared by adjacent band ranges.
+  kLowMidCrossover, kMidHighCrossover,
   kNumParams
 };
 
