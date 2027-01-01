@@ -241,7 +241,13 @@ private:
     }
     if(used>0 && static_cast<size_t>(used)<sizeof(log))
       std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
-        "\r\nNOTES\r\nHost memory is the DAW process, not plugin-only. The audio thread stores fixed-size atomic telemetry; text formatting and clipboard work happen on the UI thread. Envelope values are latest-block state; peaks and event counts are accumulated since reset. Raw audio samples are not written to the log.\r\n");
+        "\r\nNOTES\r\n"
+        "Host memory is the DAW process, not plugin-only; this log does not claim plugin-only RAM attribution. "
+        "Callback duration is wall-clock time and can include host/OS scheduling interruptions, not only DSP execution. "
+        "Stage timings are sampled estimates (one frame per 1024), not full per-sample tracing. "
+        "Band curve preview gain is applied in Full Track mode; in Individual mode band curves are kept warm but not applied. "
+        "Envelope values are latest-block state; block peaks and event counts reset each callback unless identified as cumulative counters. "
+        "Raw audio samples are not written to the log.\r\n");
     return std::string(log);
   }
 
