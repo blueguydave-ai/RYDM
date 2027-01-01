@@ -223,7 +223,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   };
   double dry[2]={},wet[2]={},delayedWet[2]={},limited[2]={};
   double bandL[3]={},bandR[3]={},bandInputPeak[3]={},bandOutputPeak[3]={};
+  double bandPostEnvelopePeak[3]={},bandEnvelopeGainLast[3]={1.0,1.0,1.0};
+  double bandCurveGainLast[3]={1.0,1.0,1.0};
   double blockInputPeak=0.0,blockOutputPeak=0.0;
+  double saturationInputPeak=0.0,saturationOutputPeak=0.0,preLimiterPeak=0.0;
   uint64_t blockNonFinite=0,blockOverCeiling=0;
   double stageNs[4]={}; uint64_t profiledSamples=0;
   mDiagnostics.sampleRate.store(static_cast<float>(sr),std::memory_order_relaxed);
@@ -319,15 +322,18 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const bool selected=fullTrack||frequency==3||frequency==b;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,thresholdDb);
       gains[b]=selected?bandGain:1.0;
+      bandEnvelopeGainLast[b]=gains[b];
 
       // Keep every band curve's detector warm even while its mode is hidden.
       // This prevents stale envelope/gain state when switching track modes.
       const double processedL=bandL[b]*gains[b];
       const double processedR=bandR[b]*gains[b];
       const double processedLinked=std::max(std::abs(processedL),std::abs(processedR));
+      bandPostEnvelopePeak[b]=std::max(bandPostEnvelopePeak[b],processedLinked);
       double curveParams[rydm::TransferCurve::kParameterCount]{};
       readCurve(2+b,curveParams);
       const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams);
+      bandCurveGainLast[b]=curveGain;
       bandOutputPeak[b]=std::max(bandOutputPeak[b],processedLinked*curveGain);
 
       if(fullTrack && selected) {
@@ -347,7 +353,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     // The master curve follows the summed, saturated signal. In Individual
     // mode it shapes the selected-frequency result; in Full Track mode it is
     // the final stage after the three independent band curves.
+    for(int c=0;c<nOutChans;++c)
+      saturationInputPeak=std::max(saturationInputPeak,std::abs(wet[c]));
     mOversampler.ProcessFrame(wet,nOutChans,drive,saturation>1.0e-5,delayedWet);
+    for(int c=0;c<nOutChans;++c)
+      saturationOutputPeak=std::max(saturationOutputPeak,std::abs(delayedWet[c]));
     const double linkedWet=std::max(std::abs(delayedWet[0]),
                                     nOutChans>1?std::abs(delayedWet[1]):0.0);
     updatePeak(fullTrack?1:0,linkedWet);
@@ -361,7 +371,10 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     const double individualGain=mIndividualCurve.Process(linkedWet,sr,individualCurve);
     const double masterGain=mMasterCurve.Process(linkedWet,sr,masterCurve);
     const double overallGain=fullTrack?masterGain:individualGain;
-    for(int c=0;c<nOutChans;++c) delayedWet[c]*=overallGain;
+    for(int c=0;c<nOutChans;++c) {
+      delayedWet[c]*=overallGain;
+      preLimiterPeak=std::max(preLimiterPeak,std::abs(delayedWet[c]));
+    }
     if(profileSample) { const auto t=std::chrono::steady_clock::now(); stageNs[2]+=std::chrono::duration<double,std::nano>(t-stageStart).count(); stageStart=t; }
     mLimiter.ProcessFrame(delayedWet,nOutChans,ceiling,limiterRelease,limited);
     // Measure the exact sample values handed to the host (after conversion
@@ -422,7 +435,11 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
   for(int b=0;b<3;++b) {
     const auto& d=mBandDynamics[b]; const auto& c=mBandCurve[b];
     mDiagnostics.bandInputPeak[b].store(static_cast<float>(bandInputPeak[b]),std::memory_order_relaxed);
+    mDiagnostics.bandPostEnvelopePeak[b].store(static_cast<float>(bandPostEnvelopePeak[b]),std::memory_order_relaxed);
     mDiagnostics.bandOutputPeak[b].store(static_cast<float>(bandOutputPeak[b]),std::memory_order_relaxed);
+    mDiagnostics.bandEnvelopeGain[b].store(static_cast<float>(bandEnvelopeGainLast[b]),std::memory_order_relaxed);
+    mDiagnostics.bandCurveGain[b].store(static_cast<float>(bandCurveGainLast[b]),std::memory_order_relaxed);
+    mDiagnostics.bandCombinedGain[b].store(static_cast<float>(bandEnvelopeGainLast[b]*bandCurveGainLast[b]),std::memory_order_relaxed);
     mDiagnostics.bandFastEnv[b].store(static_cast<float>(d.FastEnvelope()),std::memory_order_relaxed);
     mDiagnostics.bandSlowEnv[b].store(static_cast<float>(d.SlowEnvelope()),std::memory_order_relaxed);
     mDiagnostics.bandDetectedPeak[b].store(static_cast<float>(d.DetectedPeak()),std::memory_order_relaxed);
@@ -457,6 +474,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     20.0*std::log10(std::max(blockInputPeak,1.0e-12))),std::memory_order_relaxed);
   mDiagnostics.outputPeakDb.store(static_cast<float>(
     20.0*std::log10(std::max(blockOutputPeak,1.0e-12))),std::memory_order_relaxed);
+  auto peakDb=[](double peak) { return static_cast<float>(20.0*std::log10(std::max(peak,1.0e-12))); };
+  mDiagnostics.saturationInputPeakDb.store(peakDb(saturationInputPeak),std::memory_order_relaxed);
+  mDiagnostics.saturationOutputPeakDb.store(peakDb(saturationOutputPeak),std::memory_order_relaxed);
+  mDiagnostics.preLimiterPeakDb.store(peakDb(preLimiterPeak),std::memory_order_relaxed);
+  mDiagnostics.postLimiterPeakDb.store(peakDb(blockOutputPeak),std::memory_order_relaxed);
+  mDiagnostics.blockPeakDeltaDb.store(peakDb(blockOutputPeak)-peakDb(blockInputPeak),std::memory_order_relaxed);
   mDiagnostics.nonFiniteSamples.fetch_add(blockNonFinite,std::memory_order_relaxed);
   mDiagnostics.overCeilingSamples.fetch_add(blockOverCeiling,std::memory_order_relaxed);
   mDiagnostics.audioBlocks.fetch_add(1,std::memory_order_relaxed);
@@ -464,6 +487,12 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     std::chrono::steady_clock::now()-blockStart).count();
   const double realtimeMs=1000.0*static_cast<double>(nFrames)/sr;
   const float cpu=static_cast<float>(100.0*elapsedMs/std::max(0.001,realtimeMs));
+  const float callbackUs=static_cast<float>(elapsedMs*1000.0);
+  mDiagnostics.callbackDurationUs.store(callbackUs,std::memory_order_relaxed);
+  float previousDuration=mDiagnostics.callbackPeakDurationUs.load(std::memory_order_relaxed);
+  while(callbackUs>previousDuration && !mDiagnostics.callbackPeakDurationUs.compare_exchange_weak(
+      previousDuration,callbackUs,std::memory_order_relaxed)) {}
+  if(cpu>100.0f) mDiagnostics.overBudgetBlocks.fetch_add(1,std::memory_order_relaxed);
   mDiagnostics.cpuPercent.store(cpu,std::memory_order_relaxed);
   float previousPeak=mDiagnostics.cpuPeakPercent.load(std::memory_order_relaxed);
   while(cpu>previousPeak && !mDiagnostics.cpuPeakPercent.compare_exchange_weak(
