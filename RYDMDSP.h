@@ -395,8 +395,9 @@ public:
   {
     const double inputPos=Clamp(input,0.0,1.0);
     const double inputDb=GraphToDb(inputPos);
-    const double thresholdDb=GraphToDb(Clamp(p[2],0.0,1.0));
-    if(!std::isfinite(inputDb) || !std::isfinite(thresholdDb) || inputDb<=thresholdDb)
+    const double thresholdPosition=Clamp(p[2],0.0,1.0);
+    const double thresholdDb=thresholdPosition<=1.0e-9?-144.0:GraphToDb(thresholdPosition);
+    if(!std::isfinite(inputDb) || inputDb<=thresholdDb)
       return inputPos;
     const double rawOutputDb=GraphToDb(Clamp(output,0.0,1.0));
     const double minimumOutputDb=thresholdDb+(inputDb-thresholdDb)/8.0;
