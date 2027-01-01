@@ -214,8 +214,8 @@ int main()
 
     Require(std::abs(rydm::TransferCurve::Evaluate(0.0,neutral)-0.0)<1.0e-10 &&
             std::abs(rydm::TransferCurve::Evaluate(2.0/3.0,neutral)-2.0/3.0)<1.0e-10 &&
-            std::abs(rydm::TransferCurve::Evaluate(1.0,neutral)-2.0/3.0)<1.0e-10,
-            "default envelope anchors are -infinity/-infinity, 0/0 and +9/0 dB");
+            std::abs(rydm::TransferCurve::Evaluate(1.0,neutral)-1.0)<1.0e-10,
+            "default envelope anchors form a neutral identity diagonal");
     Require(rydm::TransferCurve::DbToGraph(-INFINITY)==0.0 &&
             std::abs(rydm::TransferCurve::GraphToDb(2.0/3.0))<1.0e-10 &&
             std::abs(rydm::TransferCurve::GraphToDb(1.0)-9.0)<1.0e-10,
