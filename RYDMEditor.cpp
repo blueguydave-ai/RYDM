@@ -160,7 +160,8 @@ private:
       "Saturation input peak: %.2f dBFS | Saturation output peak: %.2f dBFS\r\n"
       "Pre-limiter peak: %.2f dBFS | Post-limiter peak: %.2f dBFS\r\n"
       "Input-to-output block peak delta: %.2f dB (not a sample-aligned gain measurement)\r\n"
-      "Callback duration: %.2f us | Longest callback: %.2f us | Over-budget callbacks: %llu\r\n",
+      "Callback duration: %.2f us | Longest callback: %.2f us | Over-budget callbacks: %llu\r\n"
+      "Peak-load context: %u frames @ %.0f Hz\r\n",
       mStats->saturationInputPeakDb.load(std::memory_order_relaxed),
       mStats->saturationOutputPeakDb.load(std::memory_order_relaxed),
       mStats->preLimiterPeakDb.load(std::memory_order_relaxed),
@@ -168,7 +169,9 @@ private:
       mStats->blockPeakDeltaDb.load(std::memory_order_relaxed),
       mStats->callbackDurationUs.load(std::memory_order_relaxed),
       mStats->callbackPeakDurationUs.load(std::memory_order_relaxed),
-      static_cast<unsigned long long>(mStats->overBudgetBlocks.load(std::memory_order_relaxed)));
+      static_cast<unsigned long long>(mStats->overBudgetBlocks.load(std::memory_order_relaxed)),
+      mStats->cpuPeakBlockFrames.load(std::memory_order_relaxed),
+      mStats->cpuPeakSampleRate.load(std::memory_order_relaxed));
     if(signalPathLine>0) used+=std::min(signalPathLine,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
     const int individualLine=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
       "\r\nINDIVIDUAL MODE CONTROL INPUTS: Sauce %.2f dB (shape %.0f) | Bounce %.2f%% (shape %.0f) | Tail %.2f%% (shape %.0f) | Threshold %.2f dB\r\n",
@@ -189,6 +192,7 @@ private:
         "Fast env: %.6f | Slow env: %.6f | Detected peak: %.6f\r\n"
         "Transient mask: %.5f | Threshold weight: %.5f | Transient events: %llu\r\n"
         "Sauce gain: %.6f | Release gain: %.6f | Tail mask: %.6f | Tail age: %.2f ms | Tail active: %u\r\n"
+        "Sustain stage gain: %.6f | Sustain weight: %.5f\r\n",
         "Band curve detector: %.2f dBFS | Curve input: %.2f dBFS | Curve output: %.2f dBFS\r\n"
         "Band curve requested gain: %.2f dB | Applied gain: %.2f dB | Gate active: %u\r\n",
         name,mStats->bandInputPeak[b].load(std::memory_order_relaxed),
@@ -204,7 +208,10 @@ private:
         static_cast<unsigned long long>(mStats->bandTransientCount[b].load(std::memory_order_relaxed)),
         mStats->bandSauceGain[b].load(std::memory_order_relaxed),mStats->bandReleaseGain[b].load(std::memory_order_relaxed),
         mStats->bandTailMask[b].load(std::memory_order_relaxed),mStats->bandTailAgeMs[b].load(std::memory_order_relaxed),
-        mStats->bandTailActive[b].load(std::memory_order_relaxed),mStats->bandCurveDetectorDb[b].load(std::memory_order_relaxed),
+        mStats->bandTailActive[b].load(std::memory_order_relaxed),
+        mStats->bandSustainGain[b].load(std::memory_order_relaxed),
+        mStats->bandSustainWeight[b].load(std::memory_order_relaxed),
+        mStats->bandCurveDetectorDb[b].load(std::memory_order_relaxed),
         mStats->bandCurveInputDb[b].load(std::memory_order_relaxed),mStats->bandCurveOutputDb[b].load(std::memory_order_relaxed),
         mStats->bandCurveRequestedGainDb[b].load(std::memory_order_relaxed),mStats->bandCurveAppliedGainDb[b].load(std::memory_order_relaxed),
         mStats->bandGateActive[b].load(std::memory_order_relaxed));
