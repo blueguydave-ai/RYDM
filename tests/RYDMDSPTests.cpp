@@ -210,6 +210,13 @@ int main()
       Require(std::abs(rydm::TransferCurve::Evaluate(x,neutral)-x)<1.0e-9,
               "default transfer curve is identity across the full input axis");
     }
+    Require(rydm::TransferCurve::IsIdentity(neutral),
+            "default band curve is recognized as a transparent identity");
+    double nonIdentity[rydm::TransferCurve::kParameterCount];
+    std::copy(std::begin(neutral),std::end(neutral),std::begin(nonIdentity));
+    nonIdentity[3]=0.50;
+    Require(!rydm::TransferCurve::IsIdentity(nonIdentity),
+            "a changed curve anchor disables neutral crossover bypass");
     // The host stores bend controls before optional point coordinates,
     // while the evaluator expects all five point pairs before the bends.
     // Verify that custom points and bends retain their distinct meanings.
