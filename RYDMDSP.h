@@ -357,8 +357,8 @@ public:
       // compression gain reduction develops. This is a compressor attack,
       // not a transient attenuator.
       mDetectorAttack=OnePole(0.00015,sr);
-      mDetectorRelease=OnePole(0.080,sr);
-      mGainAttack=OnePole(0.0080,sr);
+      mDetectorRelease=OnePole(0.100,sr);
+      mGainAttack=OnePole(0.0060,sr);
       mGainRelease=OnePole(0.0600,sr);
       mGateClose=OnePole(0.0400,sr);
       mGateOpen=OnePole(0.0010,sr);
