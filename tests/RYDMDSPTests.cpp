@@ -29,6 +29,30 @@ int main()
             "Linkwitz-Riley band sum preserves flat magnitude response");
   }
   {
+    // Verify complementary crossover summing across the audible spectrum and
+    // at common host sample rates, not only at one mid-band test frequency.
+    for(const double sr : {44100.0, 48000.0, 96000.0}) {
+      for(const double frequency : {80.0, 250.0, 500.0, 1000.0, 4000.0, 8000.0, 16000.0, 20000.0}) {
+        if(frequency>=sr*0.45) continue;
+        RYDMThreeBandSplitter split;
+        split.SetCutoffs(sr,250.0,4000.0);
+        double inputEnergy=0.0,outputEnergy=0.0,low=0.0,mid=0.0,high=0.0;
+        for(int n=0;n<24000;++n) {
+          const double x=0.5*std::sin(2.0*3.141592653589793*frequency*n/sr);
+          split.Process(x,sr,low,mid,high);
+          if(n>=12000) {
+            inputEnergy+=x*x;
+            const double sum=low+mid+high;
+            outputEnergy+=sum*sum;
+          }
+        }
+        const double ratio=std::sqrt(outputEnergy/inputEnergy);
+        Require(ratio>0.98 && ratio<1.02,
+                "three-band crossover recombination remains level-flat across frequencies and sample rates");
+      }
+    }
+  }
+  {
     auto measureBands=[](double frequency,double lowMid,double midHigh) {
       RYDMThreeBandSplitter split;
       split.SetCutoffs(48000.0,lowMid,midHigh);
