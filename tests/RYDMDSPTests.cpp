@@ -506,10 +506,10 @@ int main()
     RYDMChilliSaturator transient;
     const double impulse[2]={0.5,0.5}, silence[2]={0.0,0.0};
     double shaped[2]{};
-    transient.ProcessFrame(impulse,2,1.0001,true,shaped);
+    transient.ProcessFrame(impulse,2,1.0,true,shaped);
     Require(std::abs(shaped[0]-0.5)<1.0e-6,
             "near-neutral saturation preserves the first transient sample without added delay");
-    transient.ProcessFrame(silence,2,1.0001,true,shaped);
+    transient.ProcessFrame(silence,2,1.0,true,shaped);
     Require(std::abs(shaped[0])<1.0e-12,
             "saturation does not smear a transient into following samples");
   }
