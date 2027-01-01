@@ -493,10 +493,15 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
     for(int b=0;b<3;++b) { linked[b]=std::max(std::abs(bandL[b]),std::abs(bandR[b])); bandInputPeak[b]=std::max(bandInputPeak[b],linked[b]); }
     double gains[3]={1.0,1.0,1.0};
     bool transientActiveAny=false;
+    const int compressorAttackParams[3]={kLowAttack,kMidAttack,kHighAttack};
+    const int compressorReleaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
     double compressorAttackMs=0.12,compressorReleaseMs=25.0;
-    if(fullTrack) {
+    if(fullTrack || frequency==3) {
       compressorAttackMs=(mSmooth[kLowAttack]+mSmooth[kMidAttack]+mSmooth[kHighAttack])/3.0;
       compressorReleaseMs=(mSmooth[kLowRelease]+mSmooth[kMidRelease]+mSmooth[kHighRelease])/3.0;
+    } else {
+      compressorAttackMs=mSmooth[compressorAttackParams[frequency]];
+      compressorReleaseMs=mSmooth[compressorReleaseParams[frequency]];
     }
     for(int b=0;b<3;++b) {
       double sauce,bounce,tail,thresholdDb; int sauceShape,bounceShape,tailShape;
@@ -519,6 +524,8 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
       const double envelopeAttack=fullTrack?mSmooth[attackParams[b]]:0.12;
       const double envelopeRelease=fullTrack?mSmooth[releaseParams[b]]:25.0;
+      const double curveAttack=mSmooth[attackParams[b]];
+      const double curveRelease=mSmooth[releaseParams[b]];
       const double envelopeSustain=fullTrack?mSmooth[sustainParams[b]]:0.0;
       const double bandGain=mBandDynamics[b].Process(1.0,linked[b],sr,sauce,sauceShape,bounce,bounceShape,tail,tailShape,
         thresholdDb,envelopeAttack,envelopeRelease,envelopeSustain);
@@ -536,7 +543,7 @@ void RYDM::ProcessBlock(sample** inputs,sample** outputs,int nFrames)
       double curveParams[rydm::TransferCurve::kParameterCount]{};
       readCurve(2+b,curveParams);
       const double curveGain=mBandCurve[b].Process(processedLinked,sr,curveParams,
-        envelopeAttack,envelopeRelease,bandTransientActive);
+        curveAttack,curveRelease,bandTransientActive);
       bandCurveGainLast[b]=curveGain;
       bandOutputPeak[b]=std::max(bandOutputPeak[b],processedLinked*curveGain);
 
