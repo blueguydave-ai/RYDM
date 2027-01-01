@@ -238,12 +238,19 @@ private:
         mStats->bandControlInputs[b][5].load(std::memory_order_relaxed),
         mStats->bandControlInputs[b][6].load(std::memory_order_relaxed));
       if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
+      n=std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
+        "  ENVELOPE ADSR: Attack %.2f ms | Release %.1f ms | Sustain %.2f dB\\r\\n",
+        mStats->bandControlInputs[b][7].load(std::memory_order_relaxed),
+        mStats->bandControlInputs[b][8].load(std::memory_order_relaxed),
+        mStats->bandControlInputs[b][9].load(std::memory_order_relaxed));
+      if(n<0) break; used+=std::min(n,static_cast<int>(sizeof(log)-static_cast<size_t>(used)-1));
     }
     if(used>0 && static_cast<size_t>(used)<sizeof(log))
       std::snprintf(log+used,sizeof(log)-static_cast<size_t>(used),
         "\r\nNOTES\r\n"
         "Host memory is the DAW process, not plugin-only; this log does not claim plugin-only RAM attribution. "
         "Callback duration is wall-clock time and can include host/OS scheduling interruptions, not only DSP execution. "
+        "Blocks of 16 frames or fewer make realtime-load percentages highly sensitive to scheduler jitter. "
         "Stage timings are sampled estimates (one frame per 1024), not full per-sample tracing. "
         "Band curve preview gain is applied in Full Track mode; in Individual mode band curves are kept warm but not applied. "
         "Envelope values are latest-block state; block peaks and event counts reset each callback unless identified as cumulative counters. "
@@ -990,9 +997,20 @@ void AttachEditor(IGraphics& g,
       g.AttachControl(control);
       expander->AddAdvancedControl(control,r);
     };
-    addAdvancedShape(starts[band]+1,IRECT(x+4.f,690.f,x+60.f,715.f));
-    addAdvancedShape(starts[band]+3,IRECT(x+64.f,690.f,x+120.f,715.f));
-    addAdvancedShape(starts[band]+5,IRECT(x+124.f,690.f,x+180.f,715.f));
+    const int attackParams[3]={kLowAttack,kMidAttack,kHighAttack};
+    const int releaseParams[3]={kLowRelease,kMidRelease,kHighRelease};
+    const int sustainParams[3]={kLowSustain,kMidSustain,kHighSustain};
+    const int adsrParams[3]={attackParams[band],releaseParams[band],sustainParams[band]};
+    const char* adsrNames[3]={"ATTACK","RELEASE","SUSTAIN"};
+    for(int a=0;a<3;++a) {
+      const IRECT knobRect(x+2.f+a*59.f,685.f,x+56.f+a*59.f,733.f);
+      auto* knob=new IVKnobControl(knobRect,adsrParams[a],adsrNames[a],KnobStyle(),false,false);
+      g.AttachControl(knob);
+      expander->AddAdvancedControl(knob,knobRect);
+    }
+    addAdvancedShape(starts[band]+1,IRECT(x+4.f,735.f,x+60.f,758.f));
+    addAdvancedShape(starts[band]+3,IRECT(x+64.f,735.f,x+120.f,758.f));
+    addAdvancedShape(starts[band]+5,IRECT(x+124.f,735.f,x+180.f,758.f));
   }
 
   // Individual Track is the default parameter state; hide the inactive bank
