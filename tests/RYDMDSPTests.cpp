@@ -21,6 +21,40 @@ int main()
     }
   }
   {
+    auto measureBands=[](double frequency,double lowMid,double midHigh) {
+      RYDMThreeBandSplitter split;
+      split.SetCutoffs(48000.0,lowMid,midHigh);
+      double low=0.0,mid=0.0,high=0.0;
+      double lowEnergy=0.0,midEnergy=0.0,highEnergy=0.0;
+      for(int n=0;n<48000;++n) {
+        const double input=std::sin(2.0*3.141592653589793*frequency*n/48000.0);
+        split.Process(input,48000.0,low,mid,high);
+        if(n>=24000) {
+          lowEnergy+=low*low;
+          midEnergy+=mid*mid;
+          highEnergy+=high*high;
+        }
+      }
+      const double count=24000.0;
+      return std::array<double,3>{std::sqrt(lowEnergy/count),
+                                  std::sqrt(midEnergy/count),
+                                  std::sqrt(highEnergy/count)};
+    };
+    const auto lowTone=measureBands(80.0,250.0,4000.0);
+    const auto midTone=measureBands(1000.0,250.0,4000.0);
+    const auto highTone=measureBands(8000.0,250.0,4000.0);
+    Require(lowTone[0]>lowTone[1]*5.0 && lowTone[0]>lowTone[2]*5.0,
+            "LOW band rejects MID/HIGH content with steep crossover slopes");
+    Require(midTone[1]>midTone[0]*5.0 && midTone[1]>midTone[2]*5.0,
+            "MID band isolates content between its crossover boundaries");
+    Require(highTone[2]>highTone[0]*5.0 && highTone[2]>highTone[1]*2.0,
+            "HIGH band rejects LOW/MID content");
+    const auto before=measureBands(300.0,250.0,4000.0);
+    const auto after=measureBands(300.0,500.0,4000.0);
+    Require(after[0]>before[0]*1.25,
+            "moving the LOW/MID bracket moves the actual crossover frequency");
+  }
+  {
     const double a=RYDMTailCurve::Gain(9600,48000,100,0,0,1);
     const double b=RYDMTailCurve::Gain(9600,48000,100,1,0,1);
     const double c=RYDMTailCurve::Gain(9600,48000,100,2,0,1);
