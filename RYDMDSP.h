@@ -412,27 +412,77 @@ private:
   bool mGateActive=false,mGateRecovering=false;
 };
 
-// Complementary crossover: low + mid + high reconstructs the input exactly.
+// Four-pole complementary splits. Each low-pass is four cascaded one-pole
+// sections; the residual is computed as input minus low-pass, so the three
+// bands always sum back to the original sample while crossover leakage is
+// much steeper than the previous first-order split.
 class ThreeBandSplitter
 {
-public:
-  void Process(double input, double sampleRate, double& low, double& mid, double& high)
+  struct LowPass4
   {
-    const double sr = std::max(sampleRate, 8000.0);
-    if(sr!=mSampleRate) {
-      mSampleRate=sr;
-      mLowA=1.0-std::exp(-2.0*3.14159265358979323846*250.0/sr);
-      mHighA=1.0-std::exp(-2.0*3.14159265358979323846*4000.0/sr);
+    double state[4]{};
+    double coefficient=0.0;
+    double Process(double input)
+    {
+      for(int i=0;i<4;++i) {
+        state[i]+=coefficient*(input-state[i]);
+        input=state[i];
+      }
+      return input;
     }
-    mLow += mLowA * (input - mLow);
-    mWide += mHighA * (input - mWide);
-    low = mLow;
-    mid = mWide - mLow;
-    high = input - mWide;
+    void SetCoefficient(double value) { coefficient=value; }
+    void Reset() { for(double& v:state) v=0.0; }
+  };
+
+public:
+  void SetCutoffs(double sampleRate,double lowMidHz,double midHighHz)
+  {
+    const double sr=std::max(8000.0,std::isfinite(sampleRate)?sampleRate:48000.0);
+    const double lowHz=Clamp(lowMidHz,25.0,sr*0.20);
+    const double highHz=Clamp(midHighHz,lowHz*1.35,sr*0.45);
+    if(sr==mSampleRate && std::abs(lowHz-mLowMidHz)<0.05 &&
+       std::abs(highHz-mMidHighHz)<0.05) return;
+    mSampleRate=sr;
+    mLowMidHz=lowHz;
+    mMidHighHz=highHz;
+    mLowPass.SetCoefficient(CoefficientForCutoff(lowHz,sr));
+    mMidPass.SetCoefficient(CoefficientForCutoff(highHz,sr));
   }
+
+  void Process(double input,double sampleRate,double& low,double& mid,double& high)
+  {
+    if(mSampleRate<=0.0 || sampleRate!=mSampleRate)
+      SetCutoffs(sampleRate,mLowMidHz,mMidHighHz);
+    Process(input,low,mid,high);
+  }
+
+  void Process(double input,double& low,double& mid,double& high)
+  {
+    low=mLowPass.Process(input);
+    const double aboveLow=input-low;
+    mid=mMidPass.Process(aboveLow);
+    high=aboveLow-mid;
+  }
+
+  void Reset()
+  {
+    mLowPass.Reset();
+    mMidPass.Reset();
+  }
+
 private:
-  double mLow = 0.0, mWide = 0.0;
-  double mSampleRate = 0.0, mLowA = 0.0, mHighA = 0.0;
+  static double CoefficientForCutoff(double frequency,double sampleRate)
+  {
+    // Choose the one-pole coefficient so four identical sections are -3 dB
+    // at the requested crossover frequency.
+    const double w=2.0*3.14159265358979323846*frequency/sampleRate;
+    const double t=std::pow(2.0,0.25)-1.0;
+    const double k=2.0*t*(1.0-std::cos(w));
+    return Clamp(0.5*(std::sqrt(k*k+4.0*k)-k),0.000001,0.999999);
+  }
+
+  LowPass4 mLowPass,mMidPass;
+  double mSampleRate=0.0,mLowMidHz=250.0,mMidHighHz=4000.0;
 };
 } // namespace rydm
 
